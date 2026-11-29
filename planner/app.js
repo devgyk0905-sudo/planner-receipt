@@ -19,7 +19,7 @@ const weekStart=s=>{const d=pd(s);const w=(d.getDay()+6)%7;d.setDate(d.getDate()
 /* ---------- 저장 ---------- */
 const KEY='labelPlanner.v2';
 const DEF=()=>({items:[],dumps:[],memos:{},weekMemo:{},off:{},
-  sleep:{show:true,bed:'23:30',wake:'07:00'},
+  sleep:{show:true,fold:false,bed:'23:30',wake:'07:00'},
   weather:{on:true,lat:null,lon:null,name:''},wx:{},
   out:{size:'70',cw:50,ch:70,dpi:203,inc:{wx:true,memo:true,msg:true,bar:true},no:0,
     msg:{d:"THAT'S A WRAP",w:'ANOTHER WEEK IN THE BOOKS',m:'LITTLE BY LITTLE'}},
@@ -121,17 +121,26 @@ function rDay(){
   const allDay=D.ev.filter(e=>tOf(e)==null),ev=D.ev.filter(e=>tOf(e)!=null);
   let h='';
   if(loose.length||allDay.length)h+=`<div class="loose"><h4>TO DO</h4>${allDay.map(e=>`<button class="erow" data-id="${esc(e.id)}"><i>—</i><span class="tt">${e.star?'★ ':''}${esc(e.title)}</span></button>`).join('')}${loose.map(trow).join('')}</div>`;
-  h+=`<div class="tlbox" id="tlbox"><div class="tl" id="tl">`;
-  for(let i=0;i<24;i++)h+=`<div class="hr" style="top:${i*HH}px"><span>${pad(i)}</span></div>`;
-  const sp=sleepSpan();
-  for(const[a,b]of sleepRanges())h+=`<div class="slp" style="top:${a/60*HH}px;height:${(b-a)/60*HH}px"><span>SLEEP ${pad(a/60|0)}:${pad(a%60)}–${pad(b/60|0)}:${pad(b%60)}</span><i>z z Z</i></div>`;
+  // 수면 접기: 접으면 기상~취침 사이만 보여주고, 수면은 위아래 얇은 띠로
+  const sp=sleepSpan(),fold=!!(S.sleep.fold&&sp&&S.sleep.show);
+  let vs=0,ve=1440;
+  if(fold){vs=Math.floor(sp.w/60)*60;ve=sp.b>sp.w?Math.ceil(sp.b/60)*60:1440;
+    const ts=[...ev.flatMap(e=>evRange(e)),...timed.map(tOf)];
+    if(ts.length){vs=Math.min(vs,Math.floor(Math.min(...ts)/60)*60);ve=Math.max(ve,Math.ceil(Math.max(...ts)/60)*60)}}
+  const FB=fold?32:0,Y=m=>(m-vs)/60*HH+FB;tlMap={vs,ve,FB};
+  const slen=sp?`${sp.len/60|0}h${sp.len%60?pad(sp.len%60)+'m':''}`:'';
+  h+=`<div class="tlbox" id="tlbox"><div class="tl" id="tl" style="height:${(ve-vs)/60*HH+FB*2}px">`;
+  if(fold){const bar=t=>`<button class="slpfold" data-fold style="top:${t}px"><span>SLEEP ${esc(S.sleep.bed)}–${esc(S.sleep.wake)} · ${slen}</span><b>UNFOLD ▾</b></button>`;
+    h+=bar(0)+bar(Y(ve))}
+  for(let i=vs/60;i<ve/60;i++)h+=`<div class="hr" style="top:${Y(i*60)}px"><span>${pad(i)}</span></div>`;
+  if(!fold)for(const[a,b]of sleepRanges())h+=`<div class="slp" style="top:${Y(a)}px;height:${(b-a)/60*HH}px"><span>SLEEP ${pad(a/60|0)}:${pad(a%60)}–${pad(b/60|0)}:${pad(b%60)}</span><button class="foldbtn" data-fold>FOLD ▴</button></div>`;
   // 겹치는 일정은 칸을 나눔
   const lanes=layoutLanes(ev);
   for(const L of lanes){const[a,b]=evRange(L.e),hgt=Math.max(26,(b-a)/60*HH-2);
-    h+=`<button class="ev ${L.e.star?'star':''}" data-id="${esc(L.e.id)}" style="top:${a/60*HH+1}px;height:${hgt}px;left:calc(${L.i/L.n*100}% + 2px);width:calc(${100/L.n}% - 4px)"><b>${L.e.star?'★ ':''}${esc(L.e.title)}</b>${hgt>40?`<small>${esc(L.e.start)}${L.e.end?'–'+esc(L.e.end):''}</small>`:''}</button>`}
+    h+=`<button class="ev ${L.e.star?'star':''}" data-id="${esc(L.e.id)}" style="top:${Y(a)+1}px;height:${hgt}px;left:calc(${L.i/L.n*100}% + 2px);width:calc(${100/L.n}% - 4px)"><b>${L.e.star?'★ ':''}${esc(L.e.title)}</b>${hgt>40?`<small>${esc(L.e.start)}${L.e.end?'–'+esc(L.e.end):''}</small>`:''}</button>`}
   for(const t of timed){const m=tOf(t),dn=isDone(t,cur);
-    h+=`<div class="tchip ${dn?'done':''}" style="top:${m/60*HH+HH/4}px" data-id="${esc(t.id)}"><button class="chk ${dn?'on':''}" data-chk="${esc(t.id)}" aria-label="Done">${dn?'✓':''}</button><span class="tt">${t.star?'★ ':''}${esc(t.title)}</span><small>${esc(t.time)}</small></div>`}
-  if(cur===todayS()){const n=new Date(),m=n.getHours()*60+n.getMinutes();h+=`<div class="now" style="top:${m/60*HH}px"></div>`}
+    h+=`<div class="tchip ${dn?'done':''}" style="top:${Y(m)+HH/4}px" data-id="${esc(t.id)}"><button class="chk ${dn?'on':''}" data-chk="${esc(t.id)}" aria-label="Done">${dn?'✓':''}</button><span class="tt">${t.star?'★ ':''}${esc(t.title)}</span><small>${esc(t.time)}</small></div>`}
+  if(cur===todayS()){const n=new Date(),m=n.getHours()*60+n.getMinutes();if(m>=vs&&m<=ve)h+=`<div class="now" style="top:${Y(m)}px"></div>`}
   h+=`</div></div>`;
   h+=`<section class="dump"><h3>DUMP ${S.dumps.length}<small>생각나는 할 일을 일단 적어 두세요</small></h3>
     <form class="dform" id="dform"><input class="in" id="dIn" placeholder="덤프에 적기" autocomplete="off"><button class="btn ghost" style="flex:0 0 76px">ADD</button></form>
@@ -144,12 +153,12 @@ function rDay(){
   // 처음 보는 날은 기상 시각 또는 첫 일정 근처로 스크롤
   if(scrolledFor!==cur){scrolledFor=cur;const first=[...ev.map(e=>mins(e.start)),...timed.map(tOf)].filter(x=>x!=null);
     const anchor=cur===todayS()?new Date().getHours()*60-60:Math.min(sp?sp.w:420,...first)-30;
-    $('tlbox').scrollTop=Math.max(0,anchor/60*HH)}
+    $('tlbox').scrollTop=Math.max(0,Y(Math.max(vs,anchor))-FB)}
   else if(lastScroll!=null)$('tlbox').scrollTop=lastScroll;
   $('tlbox').addEventListener('scroll',e=>{lastScroll=e.target.scrollTop},{passive:true});
   if(!S.wx[cur])fetchWx(cur,false);
 }
-let lastScroll=null;
+let lastScroll=null,tlMap={vs:0,ve:1440,FB:0};
 function layoutLanes(ev){
   const out=[];let cluster=[],end=-1;
   const flush=()=>{const lanes=[];for(const e of cluster){const[a,b]=evRange(e);let i=lanes.findIndex(x=>x<=a);if(i<0){i=lanes.length;lanes.push(b)}else lanes[i]=b;e._l=i}
@@ -230,6 +239,7 @@ async function fetchWx(date,force){
 
 /* ---------- 메인 클릭 ---------- */
 $('main').addEventListener('click',e=>{
+  if(e.target.closest('[data-fold]')){S.sleep.fold=!S.sleep.fold;save();scrolledFor=null;lastScroll=null;render();return}
   const c=e.target.closest('[data-chk]');
   if(c){const it=S.items.find(i=>i.id===c.dataset.chk),d=c.dataset.d||cur;if(!it)return;it.done=it.done||{};if(it.done[d])delete it.done[d];else it.done[d]=true;save();render();return}
   if(e.target.closest('#wxBtn')){fetchWx(cur,true);return}
@@ -244,7 +254,7 @@ $('main').addEventListener('click',e=>{
   if(it){const x=S.items.find(i=>i.id===it.dataset.id);if(x)openEdit(x);return}
   // 타임라인 빈 곳을 누르면 그 시각으로 추가
   const tl=e.target.closest('#tl');
-  if(tl&&!e.target.closest('.slp')){const y=e.clientY-tl.getBoundingClientRect().top,m=Math.floor(y/HH*2)*30;
+  if(tl&&!e.target.closest('.slp')){const y=e.clientY-tl.getBoundingClientRect().top-tlMap.FB,m=Math.min(1410,Math.max(0,tlMap.vs+Math.floor(y/HH*2)*30));
     openEdit(null,{type:'event',start:`${pad(m/60|0)}:${pad(m%60)}`,end:`${pad(Math.min(23,(m+60)/60|0))}:${pad(m%60)}`})}
 });
 $('main').addEventListener('submit',e=>{if(e.target.id!=='dform')return;e.preventDefault();const v=$('dIn').value.trim();if(!v)return;S.dumps.push({id:uid(),text:v});save();render();setTimeout(()=>$('dIn')&&$('dIn').focus(),0)});
@@ -319,34 +329,29 @@ $('btnAdd').onclick=()=>openEdit(null,{date:cur});
 /* ---------- 영수증 시트 ---------- */
 let rcKind='day',lastBlob=null;
 function openRcpt(){rcKind=S.view;syncRc();$('dlgRcpt').showModal();drawRc()}
-function syncRc(){const o=S.out;setSeg($('rcKind'),rcKind);setSeg($('rcSize'),o.size);setSeg($('rcDpi'),o.dpi);
+function syncRc(){const o=S.out;setSeg($('rcKind'),rcKind);setSeg($('rcSize'),o.size);
   $('rcCustom').hidden=o.size!=='c';$('rcW').value=o.cw;$('rcH').value=o.ch;
-  for(const b of $('rcInc').children)b.classList.toggle('on',!!o.inc[b.dataset.k]);
-  $('rcShare').hidden=!(navigator.canShare&&window.File)}
+}
 const sizeMM=()=>S.out.size==='c'?[Math.max(20,+S.out.cw||50),Math.max(20,+S.out.ch||70)]:[50,+S.out.size];
 let drawSeq=0;
 async function drawRc(){
   const my=++drawSeq;
   const[w,h]=sizeMM();
-  const r=await window.Receipt.render({kind:rcKind,date:cur,wmm:w,hmm:h,dpi:S.out.dpi,inc:S.out.inc,no:S.out.no+1,api:API});
+  const r=await window.Receipt.render({kind:rcKind,date:cur,wmm:w,hmm:h,dpi:203,inc:{wx:true,memo:true,msg:true,bar:true},no:S.out.no+1,api:API});
   if(my!==drawSeq)return;
   $('rcImg').src=r.canvas.toDataURL('image/png');
   lastBlob=null;r.canvas.toBlob(b=>{if(my===drawSeq)lastBlob=b},'image/png');
-  $('rcInfo').innerHTML=`${w}×${h}MM · ${r.canvas.width}×${r.canvas.height}PX · TEXT ${Math.round(r.scale*100)}%`+(r.overflow?' · <b style="color:#c62828">내용이 길어 아래가 잘립니다. 더 긴 용지를 고르거나 ADD 항목을 줄이십시오.</b>':'');
+  $('rcInfo').innerHTML=`${w}×${h}MM · ${r.canvas.width}×${r.canvas.height}PX · TEXT ${Math.round(r.scale*100)}%`+(r.overflow?' · <b style="color:#c62828">내용이 길어 아래가 잘립니다. 더 긴 용지를 골라 주십시오.</b>':'');
 }
 const fname=()=>{const[w,h]=sizeMM();return`receipt-${rcKind}-${cur}-${w}x${h}.png`};
 const bump=()=>{S.out.no++;save()};
 $('btnRcpt').onclick=openRcpt;
 $('rcKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;rcKind=b.dataset.v;syncRc();drawRc()};
 $('rcSize').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.out.size=b.dataset.v;save();syncRc();drawRc()};
-$('rcDpi').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.out.dpi=+b.dataset.v;save();syncRc();drawRc()};
-$('rcInc').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;S.out.inc[k]=!S.out.inc[k];save();syncRc();drawRc()};
 ['rcW','rcH'].forEach(id=>$(id).addEventListener('input',()=>{S.out.cw=+$('rcW').value;S.out.ch=+$('rcH').value;save();drawRc()}));
 $('rcSave').onclick=()=>{if(!lastBlob){toast('Rendering…');return}
   const a=document.createElement('a');a.href=URL.createObjectURL(lastBlob);a.download=fname();document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),5000);bump();drawRc();toast('PNG SAVED')};
-$('rcShare').onclick=async()=>{if(!lastBlob)return;const f=new File([lastBlob],fname(),{type:'image/png'});
-  try{if(navigator.canShare({files:[f]})){await navigator.share({files:[f]});bump();drawRc()}else toast('Sharing not supported here')}catch(_){}};
 $('rcPrint').onclick=()=>{const[w,h]=sizeMM();
   $('pageSize').textContent=`@page{size:${w}mm ${h}mm;margin:0}@media print{#prt img{width:${w}mm;height:${h}mm}}`;
   $('prtImg').src=$('rcImg').src;bump();setTimeout(()=>{try{window.print()}catch(_){toast('Print blocked. Use SAVE PNG')}},200)};
