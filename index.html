@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LABEL PLANNER">
+<title>LABEL PLANNER</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1 id="ttl"></h1>
+    <button class="txt" id="btnToday">TODAY</button>
+    <button class="ico" id="btnSet" aria-label="Settings">
+      <svg viewBox="0 0 24 24" width="24" height="24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M10.3 2.8h3.4l.5 2.6 1.7.9 2.4-1.2 2.4 2.4-1.2 2.4.9 1.7 2.6.5v3.4l-2.6.5-.9 1.7 1.2 2.4-2.4 2.4-2.4-1.2-1.7.9-.5 2.6h-3.4l-.5-2.6-1.7-.9-2.4 1.2-2.4-2.4 1.2-2.4-.9-1.7-2.6-.5v-3.4l2.6-.5.9-1.7-1.2-2.4 2.4-2.4 2.4 1.2 1.7-.9Z"/></svg>
+    </button>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button data-v="day">DAY</button><button data-v="week">WEEK</button><button data-v="month">MONTH</button>
+  </nav>
+
+  <div class="nav" id="nav"></div>
+
+  <div class="sum">
+    <span id="sumTxt"></span>
+    <button class="link" id="btnRcpt">RECEIPT</button>
+  </div>
+
+  <main id="main"></main>
+</div>
+
+<div class="dock"><button class="add" id="btnAdd"><b>+ ADD</b><small>EVENT · TO DO</small></button></div>
+
+<!-- NEW / EDIT -->
+<dialog class="sheet" id="dlgEdit">
+  <div class="grab"></div>
+  <div class="sh-head"><h2 id="edTtl">NEW</h2><button class="txt" data-close>CLOSE</button></div>
+  <label class="lb">TYPE</label>
+  <div class="seg2" id="edKind"><button data-v="event">EVENT</button><button data-v="todo">TO DO</button></div>
+  <label class="lb" for="edTitle">TITLE</label>
+  <div class="row2">
+    <input class="in user" id="edTitle" placeholder="무엇을 할까요?" autocomplete="off">
+    <button class="star" id="edStar" aria-pressed="false">★ STAR</button>
+  </div>
+  <label class="lb" for="edDate">DATE</label>
+  <input class="in" type="date" id="edDate">
+  <label class="tg"><input type="checkbox" id="edTimed"><span id="edTimedTxt">SET TIME</span></label>
+  <div class="when" id="edWhen">
+    <input class="in" type="time" id="edS" aria-label="Start">
+    <span class="dash" id="edDash">–</span>
+    <input class="in" type="time" id="edE" aria-label="End">
+  </div>
+  <p class="hint" id="edTimeHint">Unchecked: goes to the TO DO list for that day, no time.</p>
+  <label class="lb">REPEAT <span id="edRepTxt" class="rep-txt">NEVER</span></label>
+  <div class="days" id="edDays"></div>
+  <div class="quick" id="edQuick"><button data-q="all">EVERY DAY</button><button data-q="wk">WEEKDAYS</button><button data-q="we">WEEKENDS</button><button data-q="none">NEVER</button></div>
+  <div class="sh-acts">
+    <button class="btn ghost danger" id="edDel">DELETE</button>
+    <button class="btn" id="edSave">SAVE</button>
+  </div>
+  <div class="delask" id="edDelAsk" hidden>
+    <p>This one repeats. Delete which?</p>
+    <div class="sh-acts"><button class="btn ghost" id="edDelOne">THIS DAY</button><button class="btn ghost danger" id="edDelAll">ALL DAYS</button></div>
+  </div>
+</dialog>
+
+<!-- RECEIPT -->
+<dialog class="sheet" id="dlgRcpt">
+  <div class="grab"></div>
+  <div class="sh-head"><h2>RECEIPT</h2><button class="txt" data-close>CLOSE</button></div>
+  <div class="opt"><span>STYLE</span><div class="seg" id="rcKind"><button data-v="day">DAY</button><button data-v="week">WEEK</button><button data-v="month">MONTH</button></div></div>
+  <div class="opt"><span>PAPER</span><div class="seg" id="rcSize"><button data-v="70">50×70</button><button data-v="80">50×80</button><button data-v="90">50×90</button><button data-v="100">50×100</button><button data-v="c">CUSTOM</button></div></div>
+  <div class="opt" id="rcCustom" hidden><span></span><div class="cust"><input class="in" type="number" id="rcW" min="20" max="120" inputmode="numeric"> × <input class="in" type="number" id="rcH" min="20" max="400" inputmode="numeric"> mm</div></div>
+  <div class="opt"><span>DPI</span><div class="seg" id="rcDpi"><button data-v="203">203</button><button data-v="300">300</button></div></div>
+  <div class="opt"><span>ADD</span><div class="chips" id="rcInc"><button data-k="wx">WEATHER</button><button data-k="memo">MEMO</button><button data-k="msg">MESSAGE</button><button data-k="bar">BARCODE</button></div></div>
+  <p class="hint" id="rcInfo"></p>
+  <div class="sh-acts">
+    <button class="btn" id="rcSave">SAVE PNG</button>
+    <button class="btn ghost" id="rcShare" hidden>SHARE</button>
+    <button class="btn ghost" id="rcPrint">PRINT</button>
+  </div>
+  <div class="paper"><img id="rcImg" alt="Receipt preview"></div>
+  <p class="hint c">저장이 안 되면 미리보기 이미지를 길게 눌러 저장하십시오.</p>
+</dialog>
+
+<!-- SETTINGS -->
+<dialog class="sheet" id="dlgSet">
+  <div class="grab"></div>
+  <div class="sh-head"><h2>SETTINGS</h2><button class="txt" data-close>CLOSE</button></div>
+  <h3>SLEEP</h3>
+  <div class="li"><span>SLEEP BAND</span><div class="seg sm" id="stSleep"><button data-v="1">SHOW</button><button data-v="0">HIDE</button></div></div>
+  <div class="li"><span>BEDTIME</span><input class="in t" type="time" id="stBed"></div>
+  <div class="li"><span>WAKE UP</span><input class="in t" type="time" id="stWake"></div>
+  <h3>WEATHER</h3>
+  <div class="li"><span>AUTO FILL</span><div class="seg sm" id="stWx"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
+  <div class="li"><span>LOCATION</span><b id="stLoc" class="loc"></b></div>
+  <div class="sh-acts" style="margin-top:12px"><button class="btn ghost" id="stGeo">USE MY LOCATION</button></div>
+  <form class="dform" id="stCityForm"><input class="in user" id="stCity" placeholder="도시·구 이름 (예: 마포구)" autocomplete="off"><button class="btn ghost" style="flex:0 0 96px">SEARCH</button></form>
+  <div class="cityres" id="stCityRes"></div>
+  <p class="hint">날씨: Open-Meteo (CC BY 4.0) · 미세먼지: Copernicus CAMS 예측값. 에어코리아 측정소 실측값과 다를 수 있습니다. 하루 화면에 처음 들어갈 때 한 번 채우고, 직접 고친 내용은 덮어쓰지 않습니다.</p>
+  <h3>RECEIPT MESSAGE</h3>
+  <div class="li col"><span>DAY</span><input class="in user" id="stMsgD" maxlength="30"></div>
+  <div class="li col"><span>WEEK</span><input class="in user" id="stMsgW" maxlength="30"></div>
+  <div class="li col"><span>MONTH</span><input class="in user" id="stMsgM" maxlength="30"></div>
+  <h3>BACKUP</h3>
+  <p class="hint">기록은 이 기기의 브라우저에만 저장됩니다. 파일로 내보내 두면 기기를 바꿔도 되살릴 수 있습니다.</p>
+  <div class="sh-acts"><button class="btn" id="stExp">EXPORT</button><button class="btn ghost" id="stImp">IMPORT</button></div>
+  <div class="delask" id="stImpAsk" hidden>
+    <p id="stImpTxt"></p>
+    <div class="sh-acts"><button class="btn ghost" id="stMerge">MERGE</button><button class="btn ghost danger" id="stReplace">REPLACE</button></div>
+  </div>
+  <input type="file" id="stFile" accept=".json,application/json" hidden>
+  <h3>DATA</h3>
+  <button class="li btnrow" id="stDemo"><b>ADD SAMPLE</b><small>예시 일정·할 일을 지금 기록에 더합니다</small></button>
+  <button class="li btnrow danger" id="stClear"><b>CLEAR ALL</b><small>일정 · 할 일 · 덤프 · 메모를 전부 지웁니다</small></button>
+  <p class="hint" id="stMsg"></p>
+</dialog>
+
+<div id="toast" role="status"></div>
+<div id="prt"><img id="prtImg" alt=""></div>
+<style id="pageSize"></style>
+
+<script src="receipt.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
