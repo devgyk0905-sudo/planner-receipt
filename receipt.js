@@ -174,13 +174,16 @@ function makeR(c,f,LW,go){
 
 async function render(o){
   await fontsReady();
-  const LW=o.wmm*MM,LH=o.hmm*MM,W=Math.round(o.wmm/25.4*o.dpi),H=Math.round(o.hmm/25.4*o.dpi),u=W/LW;
-  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  // o.hmm이 없으면 세로 자동: 글씨 배율 고정(autoF), 내용 길이만큼 이미지 높이를 정함
+  const LW=o.wmm*MM,W=Math.round(o.wmm/25.4*o.dpi),u=W/LW;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=10;
   const c=cv.getContext('2d');
   const blocks=build(o);
   const measure=f=>{c.setTransform(u,0,0,u,0,0);const R=makeR(c,f,LW,false);c.textBaseline='top';for(const b of blocks)b(R);return R.y+9};
-  let f=.45;for(let t=1.6;t>=.45;t-=.025){if(measure(t)<=LH){f=t;break}}
-  const overflow=measure(.45)>LH;
+  let f,LH,overflow=false;
+  if(o.hmm){LH=o.hmm*MM;f=.45;for(let t=(o.maxF||1.6);t>=.45;t-=.025){if(measure(t)<=LH){f=t;break}}overflow=measure(.45)>LH}
+  else{f=o.autoF||1.2;LH=measure(f)+4}
+  const H=Math.round(LH/MM/25.4*o.dpi);cv.height=H;
   c.setTransform(1,0,0,1,0,0);c.fillStyle='#fff';c.fillRect(0,0,W,H);
   c.setTransform(u,0,0,u,0,0);c.fillStyle='#000';c.strokeStyle='#000';c.textBaseline='top';
   const R=makeR(c,f,LW,true);R.px=1/u;for(const b of blocks)b(R);
@@ -189,7 +192,18 @@ async function render(o){
   const img=c.getImageData(0,0,W,H),p=img.data;
   for(let i=0;i<p.length;i+=4){const v=(p[i]*.3+p[i+1]*.59+p[i+2]*.11)<140?0:255;p[i]=p[i+1]=p[i+2]=v;p[i+3]=255}
   c.putImageData(img,0,0);
-  return{canvas:cv,scale:f,overflow};
+  return{canvas:cv,scale:f,overflow,hmm:+(LH/MM).toFixed(1)};
 }
-window.Receipt={render};
+// 인쇄 폭 확인용 눈금 이미지: 1mm마다 눈금, 5mm마다 숫자
+function testPNG(wmm,hmm,dpi){const px=dpi/25.4,W=Math.round(wmm*px),H=Math.round(hmm*px),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#000';
+  c.fillRect(0,0,W,2);c.fillRect(0,H-2,W,2);c.fillRect(0,0,2,H);c.fillRect(W-2,0,2,H);
+  c.font=`${Math.round(2.6*px)}px "Departure Mono",monospace`;c.textAlign='center';c.textBaseline='top';
+  for(let m=0;m<=wmm;m++){const x=Math.min(W-2,Math.round(m*px)),l=m%10===0?7:m%5===0?5:2.5;c.fillRect(x,0,m%5===0?2:1,Math.round(l*px));
+    if(m%5===0&&m>0&&m<wmm)c.fillText(String(m),x,Math.round(8*px))}
+  c.textAlign='left';c.font=`${Math.round(3*px)}px "Departure Mono",monospace`;
+  c.fillText(`PRINT TEST ${wmm}MM · ${dpi}DPI`,Math.round(3*px),Math.round(15*px));
+  c.font=`${Math.round(2.4*px)}px "Departure Mono",monospace`;c.fillText('LAST VISIBLE NUMBER = PRINT WIDTH',Math.round(3*px),Math.round(20*px));
+  return cv}
+window.Receipt={render,testPNG};
 })();

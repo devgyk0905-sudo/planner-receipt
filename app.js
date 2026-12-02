@@ -2,6 +2,7 @@
    데이터는 localStorage 한 곳(KEY)에 저장. 영수증 그리기는 receipt.js */
 (()=>{
 'use strict';
+const VERSION='2026.12.02-2';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -21,7 +22,7 @@ const KEY='labelPlanner.v2';
 const DEF=()=>({items:[],dumps:[],memos:{},weekMemo:{},off:{},
   sleep:{show:true,fold:true,foldV:2,bed:'23:30',wake:'07:00'},
   weather:{on:true,lat:null,lon:null,name:''},wx:{},
-  out:{size:'70',cw:50,ch:70,dpi:203,inc:{wx:true,memo:true,msg:true,bar:true},no:0,
+  out:{type:'label',size:'70',cw:50,ch:70,rsize:'57',rcw:57,rch:'',dpi:203,inc:{wx:true,memo:true,msg:true,bar:true},no:0,
     msg:{d:"THAT'S A WRAP",w:'ANOTHER WEEK IN THE BOOKS',m:'LITTLE BY LITTLE',n:'NOTHING TO NOTE'}},
   view:'day'});
 let S;
@@ -159,7 +160,9 @@ function rDay(){
   // 30분 칸 단위 시간표. 일정이 시작하거나 할 일이 있는 칸은 내용이 들어갈 만큼 늘어남
   const FB=fold?32:0,H0=26,EVN=42,TDR=26,EVW=50;
   const nS=(ve-vs)/30,need=Array(nS).fill(H0),slotOf=m=>Math.floor((m-vs)/30),tdBy={};
-  for(const e of ev){const k=slotOf(mins(e.start));if(k>=0&&k<nS)need[k]=Math.max(need[k],EVN)}
+  // 일정이 차지하는 칸 높이 합이 제목+시간(EVN)보다 작을 때만 시작 칸을 늘림 (30분짜리 일정)
+  for(const e of ev){const[a0,b0]=evRange(e),k=slotOf(a0),k2=Math.max(k+1,Math.ceil((b0-vs)/30)),span=k2-k;
+    if(k>=0&&k<nS&&span*H0<EVN)need[k]=Math.max(need[k],EVN-(span-1)*H0)}
   for(const t of timed){const k=slotOf(tOf(t));if(k<0||k>=nS)continue;(tdBy[k]=tdBy[k]||[]).push(t);need[k]=Math.max(need[k],tdBy[k].length*TDR+6)}
   const tops=[FB];for(let k=0;k<nS;k++)tops.push(tops[k]+need[k]);
   const Y=m=>{if(m<=vs)return FB;if(m>=ve)return tops[nS];const r=(m-vs)/30,k=Math.floor(r);return tops[k]+(r-k)*need[k]};
@@ -175,7 +178,9 @@ function rDay(){
   if(!fold)for(const[a,b]of sleepRanges())h+=`<div class="slp" style="top:${Y(a)}px;height:${Y(b)-Y(a)}px"><button class="slptxt" data-sleepedit>SLEEP ${esc(so.bed)}–${esc(so.wake)}${own?'*':''} ✎<small>${slen}${own?' · *THIS DAY ONLY':''}</small></button><button class="foldbtn" data-fold>FOLD ▴</button></div>`;
   // 왼쪽 절반: 일정 (겹치면 칸을 나눔)
   for(const L of layoutLanes(ev)){const[a,b]=evRange(L.e),top=Y(a)+2,hgt=Math.max(EVN-6,Y(b)-Y(a)-4);
-    h+=`<button class="ev" data-id="${esc(L.e.id)}" style="top:${top}px;height:${hgt}px;left:calc(${L.i/L.n*EVW}% - 2px);width:calc(${EVW/L.n}% - 2px)"><b>${L.e.star?'★ ':''}${esc(L.e.title)}</b><small>${esc(L.e.start)}${L.e.end?'–'+esc(L.e.end):''}</small></button>`}
+    // 두 칸 이상이면 첫 칸에 제목, 다음 칸에 시간
+    const k=slotOf(a),bh=(Y(b)-Y(a))>=2*H0-1&&k>=0&&k<nS?tops[k+1]-top:0;
+    h+=`<button class="ev" data-id="${esc(L.e.id)}" style="top:${top}px;height:${hgt}px;left:calc(${L.i/L.n*EVW}% - 2px);width:calc(${EVW/L.n}% - 2px)"><b${bh?` style="height:${bh}px;flex:none"`:''}>${L.e.star?'★ ':''}${esc(L.e.title)}</b><small>${esc(L.e.start)}${L.e.end?'–'+esc(L.e.end):''}</small></button>`}
   // 오른쪽 절반: 시간 있는 할 일 (일정처럼 테두리 없이)
   for(const[k,list]of Object.entries(tdBy))list.forEach((t,i)=>{const dn=isDone(t,cur);
     h+=`<div class="tline ${dn?'done':''}" style="top:${tops[k]+3+i*TDR}px;left:${EVW+2}%" data-id="${esc(t.id)}"><button class="chk ${dn?'on':''}" data-chk="${esc(t.id)}" aria-label="Done">${dn?'✓':''}</button><span class="tt">${t.star?'★ ':''}${esc(t.title)}</span><small>${esc(t.time)}</small></div>`});
@@ -378,40 +383,62 @@ $('slSave').onclick=()=>{const v={bed:$('slBed').value,wake:$('slWake').value};i
 $('slReset').onclick=()=>{if(S.sleepDay)delete S.sleepDay[cur];save();$('dlgSleep').close();render();toast('BACK TO DEFAULT')};
 
 /* ---------- 영수증 시트 ---------- */
-let rcKind='day',lastBlob=null;
+let rcKind='day',lastBlob=null,lastHmm=null;
+// 용지: TYPE(RECEIPT/LABEL)마다 크기 목록과 마지막 선택을 따로 둠
+const SIZES={receipt:[['57','57mm'],['80','80mm'],['c','CUSTOM']],label:[['70','50×70'],['80','50×80'],['90','50×90'],['100','50×100'],['c','CUSTOM']]};
+// 영수증 프린터는 용지 양옆에 인쇄 안 되는 여백이 있음: 57mm 용지 → 인쇄 폭 48mm, 80mm → 72mm
+const printW=w=>w>=70?w-8:w-9;
+function paper(){const o=S.out;
+  if(o.type==='receipt'){
+    if(o.rsize==='57')return{paperW:57,wmm:48,hmm:null};
+    if(o.rsize==='80')return{paperW:80,wmm:72,hmm:null};
+    const pw=Math.max(30,Math.min(120,+o.rcw||57)),h=+o.rch;return{paperW:pw,wmm:printW(pw),hmm:h>=20?Math.min(400,h):null}}
+  if(o.size==='c')return{paperW:Math.max(20,+o.cw||50),wmm:Math.max(20,+o.cw||50),hmm:Math.max(20,+o.ch||70)};
+  return{paperW:50,wmm:50,hmm:+o.size}}
 function openRcpt(){rcKind=S.view;syncRc();$('dlgRcpt').showModal();drawRc()}
-function syncRc(){const o=S.out;setSeg($('rcKind'),rcKind);setSeg($('rcSize'),o.size);
-  $('rcCustom').hidden=o.size!=='c';$('rcW').value=o.cw;$('rcH').value=o.ch;
-}
-const sizeMM=()=>S.out.size==='c'?[Math.max(20,+S.out.cw||50),Math.max(20,+S.out.ch||70)]:[50,+S.out.size];
+function syncRc(){const o=S.out,isR=o.type==='receipt',cur_=isR?o.rsize:o.size;
+  setSeg($('rcKind'),rcKind);setSeg($('rcType'),o.type);
+  $('rcSize').innerHTML=SIZES[o.type].map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('');setSeg($('rcSize'),cur_);
+  $('rcCustom').hidden=cur_!=='c';
+  $('rcW').value=isR?o.rcw:o.cw;$('rcH').value=isR?(o.rch||''):o.ch;$('rcH').placeholder=isR?'AUTO':'';
+  $('rcW').setAttribute('aria-label',isR?'Paper width mm':'Width mm')}
 let drawSeq=0;
 async function drawRc(){
-  const my=++drawSeq;
-  const[w,h]=sizeMM();
-  const r=await window.Receipt.render({kind:rcKind,date:cur,wmm:w,hmm:h,dpi:203,inc:{wx:true,memo:true,msg:true,bar:true},no:S.out.no+1,api:API});
+  const my=++drawSeq,P=paper();
+  const r=await window.Receipt.render({kind:rcKind,date:cur,wmm:P.wmm,hmm:P.hmm,dpi:S.out.dpi||203,autoF:1.2,maxF:S.out.type==='receipt'?1.2:1.6,inc:{wx:true,memo:true,msg:true,bar:true},no:S.out.no+1,api:API});
   if(my!==drawSeq)return;
+  lastHmm=r.hmm;
   $('rcImg').src=r.canvas.toDataURL('image/png');
   lastBlob=null;r.canvas.toBlob(b=>{if(my===drawSeq)lastBlob=b},'image/png');
-  $('rcInfo').innerHTML=`${w}×${h}MM · ${r.canvas.width}×${r.canvas.height}PX · TEXT ${Math.round(r.scale*100)}%`+(r.overflow?' · <b style="color:#c62828">내용이 길어 아래가 잘립니다. 더 긴 용지를 골라 주십시오.</b>':'');
+  const isR=S.out.type==='receipt',len=P.hmm||Math.ceil(r.hmm);
+  $('rcLen').textContent=`PRINT 입력값 · 너비 ${P.wmm}mm · 높이 ${len}mm${P.hmm?'':' (AUTO)'}`;
+  $('rcInfo').innerHTML=(isR?`${P.paperW}MM 용지 · 인쇄 폭 ${P.wmm}MM`:`LABEL ${P.wmm}×${P.hmm}MM`)
+    +` · ${r.canvas.width}×${r.canvas.height}PX · ${S.out.dpi||203}DPI`+(r.scale<(isR?1.2:0)-0.001?` · TEXT ${Math.round(r.scale/1.2*100)}%`:'')
+    +(r.overflow?' · <b style="color:#c62828">내용이 길어 아래가 잘립니다. 길이를 늘려 주십시오.</b>':'');
 }
-const fname=()=>{const[w,h]=sizeMM();return`receipt-${rcKind}-${cur}-${w}x${h}.png`};
+const fname=()=>{const P=paper();return`${S.out.type}-${rcKind}-${cur}-${P.paperW}x${P.hmm||Math.round(lastHmm||0)}.png`};
 const bump=()=>{S.out.no++;save()};
 $('btnRcpt').onclick=openRcpt;
 $('rcKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;rcKind=b.dataset.v;syncRc();drawRc()};
-$('rcSize').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.out.size=b.dataset.v;save();syncRc();drawRc()};
-['rcW','rcH'].forEach(id=>$(id).addEventListener('input',()=>{S.out.cw=+$('rcW').value;S.out.ch=+$('rcH').value;save();drawRc()}));
+$('rcType').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.out.type=b.dataset.v;save();syncRc();drawRc()};
+$('rcSize').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(S.out.type==='receipt')S.out.rsize=b.dataset.v;else S.out.size=b.dataset.v;save();syncRc();drawRc()};
+['rcW','rcH'].forEach(id=>$(id).addEventListener('input',()=>{const w=$('rcW').value,h=$('rcH').value;
+  if(S.out.type==='receipt'){S.out.rcw=+w;S.out.rch=h}else{S.out.cw=+w;S.out.ch=+h}save();drawRc()}));
 $('rcSave').onclick=()=>{if(!lastBlob){toast('Rendering…');return}
   const a=document.createElement('a');a.href=URL.createObjectURL(lastBlob);a.download=fname();document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),5000);bump();drawRc();toast('PNG SAVED')};
-$('rcPrint').onclick=()=>{const[w,h]=sizeMM();
-  $('pageSize').textContent=`@page{size:${w}mm ${h}mm;margin:0}@media print{#prt img{width:${w}mm;height:${h}mm}}`;
+if($('rcPrint'))$('rcPrint').onclick=()=>{const P=paper(),h=P.hmm||lastHmm||100;
+  $('pageSize').textContent=`@page{size:${P.wmm}mm ${h}mm;margin:0}@media print{#prt img{width:${P.wmm}mm;height:${h}mm}}`;
   $('prtImg').src=$('rcImg').src;bump();setTimeout(()=>{try{window.print()}catch(_){toast('Print blocked. Use SAVE PNG')}},200)};
 
 /* ---------- 관리 시트 ---------- */
-function openSet(){setSeg($('stWx'),S.weather.on?1:0);$('stLoc').textContent=S.weather.lat==null?'NOT SET':(S.weather.name||`${S.weather.lat.toFixed(2)}, ${S.weather.lon.toFixed(2)}`);$('stCityRes').innerHTML='';
+function openSet(){setSeg($('stDpi'),S.out.dpi||203);$('stVer').textContent=`VERSION ${VERSION}`;setSeg($('stWx'),S.weather.on?1:0);$('stLoc').textContent=S.weather.lat==null?'NOT SET':(S.weather.name||`${S.weather.lat.toFixed(2)}, ${S.weather.lon.toFixed(2)}`);$('stCityRes').innerHTML='';
   setSeg($('stSleep'),S.sleep.show?1:0);$('stBed').value=S.sleep.bed;$('stWake').value=S.sleep.wake;
   $('stMsgD').value=S.out.msg.d;$('stMsgN').value=S.out.msg.n||'';$('stMsgW').value=S.out.msg.w;$('stMsgM').value=S.out.msg.m;$('stMsg').textContent='';$('stImpAsk').hidden=true;$('dlgSet').showModal()}
 $('btnSet').onclick=openSet;
+$('stTest').onclick=()=>{const cv=window.Receipt.testPNG(60,30,S.out.dpi||203);cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);
+  a.download=`print-test-60mm-${S.out.dpi||203}dpi.png`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('TEST PNG SAVED')},'image/png')};
+$('stDpi').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.out.dpi=+b.dataset.v;save();setSeg($('stDpi'),b.dataset.v)};
 $('stWx').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.weather.on=b.dataset.v==='1';save();setSeg($('stWx'),b.dataset.v)};
 const setLoc=(lat,lon,name)=>{S.weather.lat=+(+lat).toFixed(4);S.weather.lon=+(+lon).toFixed(4);S.weather.name=name;save();
   $('stLoc').textContent=name||`${S.weather.lat}, ${S.weather.lon}`;$('stCityRes').innerHTML='';wxTried.clear();delete S.wx[todayS()];render()};

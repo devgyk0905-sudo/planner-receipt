@@ -323,3 +323,21 @@ textarea.in.wxin{min-height:52px}
 .tfield .ap{flex:none;font:11px var(--mono);letter-spacing:.04em;border:1.2px solid var(--ink);border-radius:5px;padding:2px 5px;margin-right:2px;background:#fff}
 .tfield .ap.pm{background:var(--ink);color:#fff}
 .when .tfield.ampm input{width:1.9em}
+.ev b{display:flex;align-items:center}
+.ev small{padding-top:4px}
+.ver{font:12px var(--mono);color:var(--sub);text-align:center;margin:24px 0 4px;letter-spacing:.06em}
+#rcSize button{font-size:12px}
+
+.rclen{display:flex;flex-direction:column;gap:2px;margin:12px 0 0;font:15px var(--mono)}
+.rclen b{font-weight:400;font-size:20px;margin-left:6px}
+.rclen span{font-size:12px;color:var(--sub)}
+.rclen{display:block;font-size:14px}
+.rclen b{font-size:16px;margin-left:2px}
+.rclen small{color:var(--sub);font-size:12px}
+#rcLen+#rcInfo{margin-top:2px}
+/* 안내 두 줄과 SAVE PNG 사이 한 줄 여백, CUSTOM 입력칸 축소 */
+#rcInfo{margin-bottom:22px}
+#dlgRcpt .sh-acts{margin-top:0}
+.cust{gap:6px}
+.cust .in{width:56px;height:30px;font-size:14px;padding:0 4px;border-radius:8px}
+.cust{justify-content:flex-end}

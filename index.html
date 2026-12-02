@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="PLANNER RECEIPT">
 <title>PLANNER RECEIPT</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2026.12.02-2">
 </head>
 <body>
 <div class="app">
@@ -77,12 +77,13 @@
   <div class="grab"></div>
   <div class="sh-head"><h2>RECEIPT</h2><button class="txt" data-close>CLOSE</button></div>
   <div class="opt"><span>STYLE</span><div class="seg" id="rcKind"><button data-v="day">DAY</button><button data-v="week">WEEK</button><button data-v="month">MONTH</button></div></div>
-  <div class="opt"><span>PAPER</span><div class="seg" id="rcSize"><button data-v="70">50×70</button><button data-v="80">50×80</button><button data-v="90">50×90</button><button data-v="100">50×100</button><button data-v="c">CUSTOM</button></div></div>
-  <div class="opt" id="rcCustom" hidden><span></span><div class="cust"><input class="in" type="number" id="rcW" min="20" max="120" inputmode="numeric"> × <input class="in" type="number" id="rcH" min="20" max="400" inputmode="numeric"> mm</div></div>
+  <div class="opt"><span>TYPE</span><div class="seg" id="rcType"><button data-v="receipt">RECEIPT</button><button data-v="label">LABEL</button></div></div>
+  <div class="opt"><span>SIZE</span><div class="seg" id="rcSize"></div></div>
+  <div class="opt" id="rcCustom" hidden><span></span><div class="cust"><input class="in" type="number" id="rcW" min="20" max="120" inputmode="numeric" aria-label="Width mm"> × <input class="in" type="number" id="rcH" min="20" max="400" inputmode="numeric" aria-label="Height mm"> mm</div></div>
+  <p class="hint" id="rcLen"></p>
   <p class="hint" id="rcInfo"></p>
   <div class="sh-acts">
     <button class="btn" id="rcSave">SAVE PNG</button>
-    <button class="btn ghost" id="rcPrint">PRINT</button>
   </div>
   <div class="paper"><img id="rcImg" alt="Receipt preview"></div>
   <p class="hint c">저장이 안 되면 미리보기 이미지를 길게 눌러 저장하십시오.</p>
@@ -130,13 +131,19 @@
   <button class="li btnrow" id="stDemo"><b>ADD SAMPLE</b><small>예시 일정·할 일을 지금 기록에 더합니다</small></button>
   <button class="li btnrow danger" id="stClear"><b>CLEAR ALL</b><small>일정 · 할 일 · 덤프 · 메모를 전부 지웁니다</small></button>
   <p class="hint" id="stMsg"></p>
+  <h3>PRINT</h3>
+  <div class="li"><span>PRINT DPI</span><div class="seg sm" id="stDpi"><button data-v="203">203</button><button data-v="300">300</button></div></div>
+  <p class="hint">감열 프린터 해상도입니다. 모르면 203으로 두십시오 (1mm ≈ 8px).</p>
+  <div class="sh-acts"><button class="btn ghost" id="stTest">TEST PNG · 60MM</button></div>
+  <p class="hint">눈금 이미지를 저장해 WePrint에서 너비 60mm로 불러와 인쇄하면, 마지막으로 찍힌 숫자가 실제 인쇄 폭입니다.</p>
+  <p class="ver" id="stVer"></p>
 </dialog>
 
 <div id="toast" role="status"></div>
 <div id="prt"><img id="prtImg" alt=""></div>
 <style id="pageSize"></style>
 
-<script src="receipt.js"></script>
-<script src="app.js"></script>
+<script src="receipt.js?v=2026.12.02-2"></script>
+<script src="app.js?v=2026.12.02-2"></script>
 </body>
 </html>
