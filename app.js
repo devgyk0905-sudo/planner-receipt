@@ -2,7 +2,7 @@
    데이터는 localStorage 한 곳(KEY)에 저장. 영수증 그리기는 receipt.js */
 (()=>{
 'use strict';
-const VERSION='2026.12.02-2';
+const VERSION='2026.12.02-3';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -76,6 +76,13 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');cle
 const setSeg=(el,v)=>{for(const b of el.querySelectorAll('button'))b.classList.toggle('on',b.dataset.v===String(v))};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog.sheet').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
+// 창을 닫으면 페이지 위치를 열기 전으로 되돌림 (아이폰 키보드가 페이지를 밀어 내린 채 남는 문제 방지)
+document.querySelectorAll('dialog.sheet').forEach(d=>{
+  const open=d.showModal.bind(d);
+  d.showModal=()=>{d._y=window.scrollY;open()};
+  d.addEventListener('close',()=>{const y=d._y||0;
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+    const back=()=>window.scrollTo(0,y);requestAnimationFrame(back);setTimeout(back,350)})});
 
 
 /* ---------- 시간 입력 칸 (시 : 분, 숫자 키패드) ---------- */

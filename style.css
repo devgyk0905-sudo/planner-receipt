@@ -59,7 +59,7 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .chk.on{background:var(--ink)}
 
 /* 하루: 타임라인 */
-.tlbox{height:min(62vh,640px);overflow-y:auto;border-top:1.5px solid var(--line);border-bottom:1.5px solid var(--line);margin:0 -20px;padding:0 20px;overscroll-behavior:contain}
+.tlbox{height:min(62vh,640px);overflow-y:auto;border-top:1.5px solid var(--line);border-bottom:1.5px solid var(--line);margin:0 -20px;padding:0 20px;overscroll-behavior:auto}
 .tl{position:relative;height:calc(var(--hh)*24);margin-left:44px}
 .tl .hr{position:absolute;left:-44px;right:0;border-top:1px solid var(--line);height:var(--hh)}
 .tl .hr::after{content:"";position:absolute;left:44px;right:0;top:50%;border-top:1px dotted #9a9a9a}
