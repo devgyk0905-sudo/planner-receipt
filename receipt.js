@@ -47,7 +47,7 @@ function build(o){
   const totals=(st,extra,showPct=true)=>blocks.push(R=>{
     R.hr('double');R.y+=R.s(8);
     if(showPct){const pct=st.td?Math.round(st.dn/st.td*100):0;
-    R.font(9,1);R.text('DONE',R.L,R.y+R.s(6));R.font(18,1);R.text(pct+'%',R.Rt,R.y,'right');R.y+=R.s(21);
+    R.font(9,1);R.text('DONE',R.L,R.y);R.text(pct+'%',R.Rt,R.y,'right');R.y+=R.s(13);
     const bh=R.s(6);R.strokeRect(R.L,R.y,R.IW,bh,1);R.rect(R.L,R.y,R.IW*pct/100,bh);R.y+=bh+R.s(7)}
     const rows=[['EVENT',`${st.ev}`],['TO DO',`${st.dn} / ${st.td}`],...(extra||[])];
     for(const[k,v]of rows){R.font(8);R.text(k,R.L,R.y);R.font(8,1);R.text(v,R.Rt,R.y,'right');R.y+=R.s(11)}
@@ -58,7 +58,7 @@ function build(o){
       if(o.inc.msg&&m){R.font(8);R.text(m,R.cx,R.y,'center');R.y+=R.s(13)}
       if(o.inc.bar){const bw=R.IW*.82,bh=R.s(20);R.barcode(code,R.cx-bw/2,R.y,bw,bh);R.y+=bh+R.s(3);
         R.font(7);R.text(code.split('').join(' '),R.cx,R.y,'center');R.y+=R.s(10)}})};
-  const sleepRow=()=>{const sp=A.sleepSpan();if(!sp||!S.sleep.show)return[];const h=sp.len/60|0,m=sp.len%60;return[['SLEEP',`${S.sleep.bed}-${S.sleep.wake} ${h}h${m?pad(m)+'m':''}`]]};
+  const sleepRow=()=>{const sp=A.sleepSpan(d);if(!sp||!S.sleep.show)return[];const o=A.sleepOf(d),h=sp.len/60|0,m=sp.len%60;return[['SLEEP',`${o.bed}-${o.wake} ${h}h${m?pad(m)+'m':''}`]]};
   const code=d.replace(/-/g,'');
 
   /* ----- 하루 / 시계 ----- */
@@ -76,7 +76,9 @@ function build(o){
     if(loose.length){label('TO DO');items(loose)}
     if(!ent.length&&!loose.length)blocks.push(R=>{R.font(8);R.text('NO RECORDS',R.cx,R.y,'center');R.y+=R.s(14)});
     if(o.inc.wx&&S.wx&&S.wx[d]&&S.wx[d].trim()){label('WEATHER');blocks.push(R=>{R.font(8);const ls=R.wrap(S.wx[d].trim(),R.IW);ls.forEach((l,i)=>R.text(l,R.L,R.y+i*R.s(10.5)));R.y+=ls.length*R.s(10.5)+R.s(6)})}
-    memo(S.memos[d],'MEMO');
+    { const mt=(S.memos[d]||'').trim();
+      if(mt)memo(mt,'MEMO');
+      else if(S.out.msg.n){label('MEMO');blocks.push(R=>{R.font(8);R.text(S.out.msg.n,R.cx,R.y,'center');R.y+=R.s(14)})} }
     totals(A.dayStat(d),sleepRow(),false);
     footer(msg.d,code);
   }

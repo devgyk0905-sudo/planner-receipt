@@ -6,13 +6,14 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="LABEL PLANNER">
-<title>LABEL PLANNER</title>
+<meta name="apple-mobile-web-app-title" content="PLANNER RECEIPT">
+<title>PLANNER RECEIPT</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="app">
+ <div class="stick">
   <header class="top">
     <h1 id="ttl"></h1>
     <button class="txt" id="btnToday">TODAY</button>
@@ -26,6 +27,7 @@
   </nav>
 
   <div class="nav" id="nav"></div>
+ </div>
 
   <div class="sum">
     <span id="sumTxt"></span>
@@ -46,15 +48,15 @@
   <label class="lb" for="edTitle">TITLE</label>
   <div class="row2">
     <input class="in user" id="edTitle" placeholder="무엇을 할까요?" autocomplete="off">
-    <button class="star" id="edStar" aria-pressed="false">★ STAR</button>
+    <button class="star" id="edStar" aria-pressed="false">★ 중요</button>
   </div>
   <label class="lb" for="edDate">DATE</label>
   <input class="in" type="date" id="edDate">
   <label class="tg"><input type="checkbox" id="edTimed"><span id="edTimedTxt">SET TIME</span></label>
   <div class="when" id="edWhen">
-    <input class="in" type="time" id="edS" aria-label="Start">
+    <span class="tfield in ampm" id="edS" aria-label="Start"><button type="button" class="ap" aria-label="AM/PM">AM</button><input class="hh" inputmode="numeric" maxlength="2" placeholder="00" aria-label="hour" autocomplete="off"><i>:</i><input class="mm" inputmode="numeric" maxlength="2" placeholder="00" aria-label="minute" autocomplete="off"></span>
     <span class="dash" id="edDash">–</span>
-    <input class="in" type="time" id="edE" aria-label="End">
+    <span class="tfield in ampm" id="edE" aria-label="End"><button type="button" class="ap" aria-label="AM/PM">AM</button><input class="hh" inputmode="numeric" maxlength="2" placeholder="00" aria-label="hour" autocomplete="off"><i>:</i><input class="mm" inputmode="numeric" maxlength="2" placeholder="00" aria-label="minute" autocomplete="off"></span>
   </div>
   <p class="hint" id="edTimeHint">Unchecked: goes to the TO DO list for that day, no time.</p>
   <label class="lb">REPEAT <span id="edRepTxt" class="rep-txt">NEVER</span></label>
@@ -86,14 +88,24 @@
   <p class="hint c">저장이 안 되면 미리보기 이미지를 길게 눌러 저장하십시오.</p>
 </dialog>
 
+<!-- 그날 수면 -->
+<dialog class="sheet" id="dlgSleep">
+  <div class="grab"></div>
+  <div class="sh-head"><h2>SLEEP <small id="slDay"></small></h2><button class="txt" data-close>CLOSE</button></div>
+  <p class="hint">이 날짜에만 적용됩니다. 기본값은 SETTINGS에서 바꿉니다. <span id="slDef"></span></p>
+  <div class="li"><span>BEDTIME</span><span class="tfield in t" id="slBed"><input class="hh" inputmode="numeric" maxlength="2" placeholder="00" aria-label="hour" autocomplete="off"><i>:</i><input class="mm" inputmode="numeric" maxlength="2" placeholder="00" aria-label="minute" autocomplete="off"></span></div>
+  <div class="li"><span>WAKE UP</span><span class="tfield in t" id="slWake"><input class="hh" inputmode="numeric" maxlength="2" placeholder="00" aria-label="hour" autocomplete="off"><i>:</i><input class="mm" inputmode="numeric" maxlength="2" placeholder="00" aria-label="minute" autocomplete="off"></span></div>
+  <div class="sh-acts"><button class="btn ghost" id="slReset">RESET</button><button class="btn" id="slSave">SAVE</button></div>
+</dialog>
+
 <!-- SETTINGS -->
 <dialog class="sheet" id="dlgSet">
   <div class="grab"></div>
   <div class="sh-head"><h2>SETTINGS</h2><button class="txt" data-close>CLOSE</button></div>
-  <h3>SLEEP</h3>
+  <h3>SLEEP <small style="color:#7a7a7a">· DEFAULT</small></h3>
   <div class="li"><span>SLEEP BAND</span><div class="seg sm" id="stSleep"><button data-v="1">SHOW</button><button data-v="0">HIDE</button></div></div>
-  <div class="li"><span>BEDTIME</span><input class="in t" type="time" id="stBed"></div>
-  <div class="li"><span>WAKE UP</span><input class="in t" type="time" id="stWake"></div>
+  <div class="li"><span>BEDTIME</span><span class="tfield in t" id="stBed"><input class="hh" inputmode="numeric" maxlength="2" placeholder="00" aria-label="hour" autocomplete="off"><i>:</i><input class="mm" inputmode="numeric" maxlength="2" placeholder="00" aria-label="minute" autocomplete="off"></span></div>
+  <div class="li"><span>WAKE UP</span><span class="tfield in t" id="stWake"><input class="hh" inputmode="numeric" maxlength="2" placeholder="00" aria-label="hour" autocomplete="off"><i>:</i><input class="mm" inputmode="numeric" maxlength="2" placeholder="00" aria-label="minute" autocomplete="off"></span></div>
   <h3>WEATHER</h3>
   <div class="li"><span>AUTO FILL</span><div class="seg sm" id="stWx"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
   <div class="li"><span>LOCATION</span><b id="stLoc" class="loc"></b></div>
@@ -105,6 +117,7 @@
   <div class="li col"><span>DAY</span><input class="in user" id="stMsgD" maxlength="30"></div>
   <div class="li col"><span>WEEK</span><input class="in user" id="stMsgW" maxlength="30"></div>
   <div class="li col"><span>MONTH</span><input class="in user" id="stMsgM" maxlength="30"></div>
+  <div class="li col"><span>EMPTY MEMO <small style="color:#7a7a7a">· 메모가 없을 때 DAY 영수증에 찍히는 문구</small></span><input class="in user" id="stMsgN" maxlength="40"></div>
   <h3>BACKUP</h3>
   <p class="hint">기록은 이 기기의 브라우저에만 저장됩니다. 파일로 내보내 두면 기기를 바꿔도 되살릴 수 있습니다.</p>
   <div class="sh-acts"><button class="btn" id="stExp">EXPORT</button><button class="btn ghost" id="stImp">IMPORT</button></div>

@@ -19,15 +19,15 @@ const weekStart=s=>{const d=pd(s);const w=(d.getDay()+6)%7;d.setDate(d.getDate()
 /* ---------- 저장 ---------- */
 const KEY='labelPlanner.v2';
 const DEF=()=>({items:[],dumps:[],memos:{},weekMemo:{},off:{},
-  sleep:{show:true,fold:false,bed:'23:30',wake:'07:00'},
+  sleep:{show:true,fold:true,foldV:2,bed:'23:30',wake:'07:00'},
   weather:{on:true,lat:null,lon:null,name:''},wx:{},
   out:{size:'70',cw:50,ch:70,dpi:203,inc:{wx:true,memo:true,msg:true,bar:true},no:0,
-    msg:{d:"THAT'S A WRAP",w:'ANOTHER WEEK IN THE BOOKS',m:'LITTLE BY LITTLE'}},
+    msg:{d:"THAT'S A WRAP",w:'ANOTHER WEEK IN THE BOOKS',m:'LITTLE BY LITTLE',n:'NOTHING TO NOTE'}},
   view:'day'});
 let S;
 const load=()=>{let d=DEF();try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r){d=Object.assign(d,r);d.sleep=Object.assign(DEF().sleep,r.sleep);d.out=Object.assign(DEF().out,r.out);d.out.inc=Object.assign(DEF().out.inc,r.out&&r.out.inc);d.out.msg=Object.assign(DEF().out.msg,r.out&&r.out.msg);d.weather=Object.assign(DEF().weather,r.weather);d.wx=r.wx||{};
     const old={d:'WELL DONE TODAY',w:'WELL DONE THIS WEEK',m:'WELL DONE THIS MONTH'},nw=DEF().out.msg;for(const k in old)if(d.out.msg[k]===old[k])d.out.msg[k]=nw[k]}}catch(_){}return d};
-S=load();if(!['day','week','month'].includes(S.view))S.view='day';
+S=load();if(S.sleep.foldV!==2){S.sleep.fold=true;S.sleep.foldV=2}if(!['day','week','month'].includes(S.view))S.view='day';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(_){toast('Storage is full or blocked')}};
 let cur=todayS();
 
@@ -46,8 +46,10 @@ const dayItems=d=>{
   const td=all.filter(i=>i.type==='todo').sort((a,b)=>(tOf(a)??9999)-(tOf(b)??9999)||(b.star?1:0)-(a.star?1:0));
   return{ev,td}};
 const isDone=(t,d)=>!!(t.done&&t.done[d]);
-const sleepSpan=()=>{const b=mins(S.sleep.bed),w=mins(S.sleep.wake);if(b==null||w==null)return null;return{b,w,len:(w-b+1440)%1440||1440}};
-const sleepRanges=()=>{const s=sleepSpan();if(!s||!S.sleep.show)return[];return s.b>s.w?[[0,s.w],[s.b,1440]]:[[s.b,s.w]]};
+// 수면: 기본값은 SETTINGS, 날짜별로 따로 고친 값(S.sleepDay)이 있으면 그걸 사용
+const sleepOf=(d=cur)=>S.sleepDay&&S.sleepDay[d]?S.sleepDay[d]:{bed:S.sleep.bed,wake:S.sleep.wake};
+const sleepSpan=(d=cur)=>{const o=sleepOf(d),b=mins(o.bed),w=mins(o.wake);if(b==null||w==null)return null;return{b,w,len:(w-b+1440)%1440||1440}};
+const sleepRanges=(d=cur)=>{const s=sleepSpan(d);if(!s||!S.sleep.show)return[];return s.b>s.w?[[0,s.w],[s.b,1440]]:[[s.b,s.w]]};
 const evRange=e=>{const s=mins(e.start)??0;let t=mins(e.end);if(t==null||t<=s)t=Math.min(1440,s+30);return[s,t]};
 const repText=days=>{
   const d=[...(days||[])].sort();
@@ -73,6 +75,32 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');cle
 const setSeg=(el,v)=>{for(const b of el.querySelectorAll('button'))b.classList.toggle('on',b.dataset.v===String(v))};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog.sheet').forEach(d=>d.addEventListener('click',e=>{if(e.target===d)d.close()}));
+
+
+/* ---------- 시간 입력 칸 (시 : 분, 숫자 키패드) ---------- */
+function initTime(el){
+  const H=el.querySelector('.hh'),M=el.querySelector('.mm'),AP=el.querySelector('.ap');
+  // AP 버튼이 있으면 12시간제 입력(추가 창), 없으면 24시간제(수면 창). 저장값은 항상 24시간 "HH:MM"
+  const h12=!!AP,HMAX=h12?12:23;
+  let pm=false;const setAP=v=>{pm=v;if(AP){AP.textContent=pm?'PM':'AM';AP.classList.toggle('pm',pm)}};
+  const fix=(x,max,min=0)=>{const d=x.value.replace(/\D/g,'');x.value=d===''?'':pad(Math.max(min,Math.min(max,+d)))};
+  Object.defineProperty(el,'value',{
+    get(){if(H.value===''&&M.value==='')return'';let h=Math.min(HMAX,+H.value||0);const m=Math.min(59,+M.value||0);
+      if(h12){if(h===0)h=12;h=(h%12)+(pm?12:0)}return`${pad(h)}:${pad(m)}`},
+    set(v){const[a,b]=String(v||'').split(':');if(a===undefined||a===''){H.value='';M.value='';return}
+      let h=+a;if(h12){setAP(h>=12);h=h%12||12}H.value=pad(h);M.value=b||'00'}});
+  if(AP)AP.addEventListener('click',e=>{e.preventDefault();setAP(!pm);el.dispatchEvent(new Event('change'))});
+  H.addEventListener('input',()=>{H.value=H.value.replace(/\D/g,'').slice(0,2);if(H.value.length===2||+H.value>(h12?1:2)){M.focus()}});
+  M.addEventListener('input',()=>{M.value=M.value.replace(/\D/g,'').slice(0,2);if(M.value.length===2)M.blur()});
+  M.addEventListener('keydown',e=>{if(e.key==='Backspace'&&M.value===''){H.focus()}});
+  // 누르면 비워서 바로 새로 입력. 아무것도 안 치고 나가면 원래 값으로 되돌림
+  for(const x of[H,M]){
+    x.addEventListener('focus',()=>{x.dataset.old=x.value;x.placeholder=x.value||'00';x.value=''});
+    x.addEventListener('blur',()=>{if(x.value==='')x.value=x.dataset.old||'';x.placeholder='00';
+      fix(H,HMAX,h12?1:0);fix(M,59);if(H.value!==''&&M.value==='')M.value='00';el.dispatchEvent(new Event('change'))})}
+  el.addEventListener('click',e=>{if(e.target===el)H.focus()});
+}
+document.querySelectorAll('.tfield').forEach(initTime);
 
 /* ---------- 렌더 ---------- */
 function render(){
@@ -120,35 +148,42 @@ function rDay(){
   const D=dayItems(cur),td=D.td,loose=td.filter(t=>tOf(t)==null),timed=td.filter(t=>tOf(t)!=null);
   const allDay=D.ev.filter(e=>tOf(e)==null),ev=D.ev.filter(e=>tOf(e)!=null);
   let h='';
-  if(loose.length||allDay.length)h+=`<div class="loose"><h4>TO DO</h4>${allDay.map(e=>`<button class="erow" data-id="${esc(e.id)}"><i>—</i><span class="tt">${e.star?'★ ':''}${esc(e.title)}</span></button>`).join('')}${loose.map(trow).join('')}</div>`;
+  const ldn=loose.filter(t=>isDone(t,cur)).length;
+  if(loose.length||allDay.length)h+=`<div class="loose ${S.todoFold?'folded':''}"><button class="lhead" data-tdfold aria-expanded="${!S.todoFold}"><span>TO DO <em>${ldn}/${loose.length}</em></span><i>${S.todoFold?'▾':'▴'}</i></button><div class="lbody">${allDay.map(e=>`<button class="erow" data-id="${esc(e.id)}"><i>—</i><span class="tt">${e.star?'★ ':''}${esc(e.title)}</span></button>`).join('')}${loose.map(trow).join('')}</div></div>`;
   // 수면 접기: 접으면 기상~취침 사이만 보여주고, 수면은 위아래 얇은 띠로
   const sp=sleepSpan(),fold=!!(S.sleep.fold&&sp&&S.sleep.show);
   let vs=0,ve=1440;
   if(fold){vs=Math.floor(sp.w/60)*60;ve=sp.b>sp.w?Math.ceil(sp.b/60)*60:1440;
     const ts=[...ev.flatMap(e=>evRange(e)),...timed.map(tOf)];
     if(ts.length){vs=Math.min(vs,Math.floor(Math.min(...ts)/60)*60);ve=Math.max(ve,Math.ceil(Math.max(...ts)/60)*60)}}
-  const FB=fold?32:0,Y=m=>(m-vs)/60*HH+FB;tlMap={vs,ve,FB};
+  // 30분 칸 단위 시간표. 일정이 시작하거나 할 일이 있는 칸은 내용이 들어갈 만큼 늘어남
+  const FB=fold?32:0,H0=26,EVN=42,TDR=26,EVW=50;
+  const nS=(ve-vs)/30,need=Array(nS).fill(H0),slotOf=m=>Math.floor((m-vs)/30),tdBy={};
+  for(const e of ev){const k=slotOf(mins(e.start));if(k>=0&&k<nS)need[k]=Math.max(need[k],EVN)}
+  for(const t of timed){const k=slotOf(tOf(t));if(k<0||k>=nS)continue;(tdBy[k]=tdBy[k]||[]).push(t);need[k]=Math.max(need[k],tdBy[k].length*TDR+6)}
+  const tops=[FB];for(let k=0;k<nS;k++)tops.push(tops[k]+need[k]);
+  const Y=m=>{if(m<=vs)return FB;if(m>=ve)return tops[nS];const r=(m-vs)/30,k=Math.floor(r);return tops[k]+(r-k)*need[k]};
+  tlMap={vs,ve,FB,tops};
   const slen=sp?`${sp.len/60|0}h${sp.len%60?pad(sp.len%60)+'m':''}`:'';
-  h+=`<div class="tlbox" id="tlbox"><div class="tl" id="tl" style="height:${(ve-vs)/60*HH+FB*2}px">`;
-  if(fold){const bar=t=>`<button class="slpfold" data-fold style="top:${t}px"><span>SLEEP ${esc(S.sleep.bed)}–${esc(S.sleep.wake)} · ${slen}</span><b>UNFOLD ▾</b></button>`;
-    h+=bar(0)+bar(Y(ve))}
-  for(let i=vs/60;i<ve/60;i++)h+=`<div class="hr" style="top:${Y(i*60)}px"><span>${pad(i)}</span></div>`;
-  if(!fold)for(const[a,b]of sleepRanges())h+=`<div class="slp" style="top:${Y(a)}px;height:${(b-a)/60*HH}px"><span>SLEEP ${pad(a/60|0)}:${pad(a%60)}–${pad(b/60|0)}:${pad(b%60)}</span><button class="foldbtn" data-fold>FOLD ▴</button></div>`;
-  // 겹치는 일정은 칸을 나눔
-  const lanes=layoutLanes(ev);
-  for(const L of lanes){const[a,b]=evRange(L.e),hgt=Math.max(26,(b-a)/60*HH-2);
-    h+=`<button class="ev ${L.e.star?'star':''}" data-id="${esc(L.e.id)}" style="top:${Y(a)+1}px;height:${hgt}px;left:calc(${L.i/L.n*100}% + 2px);width:calc(${100/L.n}% - 4px)"><b>${L.e.star?'★ ':''}${esc(L.e.title)}</b>${hgt>40?`<small>${esc(L.e.start)}${L.e.end?'–'+esc(L.e.end):''}</small>`:''}</button>`}
-  for(const t of timed){const m=tOf(t),dn=isDone(t,cur);
-    h+=`<div class="tchip ${dn?'done':''}" style="top:${Y(m)+HH/4}px" data-id="${esc(t.id)}"><button class="chk ${dn?'on':''}" data-chk="${esc(t.id)}" aria-label="Done">${dn?'✓':''}</button><span class="tt">${t.star?'★ ':''}${esc(t.title)}</span><small>${esc(t.time)}</small></div>`}
+  h+=`<div class="tlbox" id="tlbox"><div class="tl" id="tl" style="height:${tops[nS]+FB}px">`;
+  const so=sleepOf(cur),own=S.sleepDay&&S.sleepDay[cur];
+  if(fold){const bar=t=>`<div class="slpfold" data-fold style="top:${t}px"><button class="slptxt" data-sleepedit>SLEEP ${esc(so.bed)}–${esc(so.wake)}${own?'*':''} ✎</button><b>${slen} ▾</b></div>`;
+    h+=bar(0)+bar(tops[nS])}
+  for(let k=0;k<nS;k++){const m=vs+k*30,hr=m%60===0;
+    h+=`<div class="sl ${hr?'hour':'half'}" style="top:${tops[k]}px">${hr?`<span>${pad(m/60)}</span>`:''}</div>`}
+  h+=`<div class="sl hour" style="top:${tops[nS]}px"></div>`;
+  if(!fold)for(const[a,b]of sleepRanges())h+=`<div class="slp" style="top:${Y(a)}px;height:${Y(b)-Y(a)}px"><button class="slptxt" data-sleepedit>SLEEP ${esc(so.bed)}–${esc(so.wake)}${own?'*':''} ✎<small>${slen}${own?' · *THIS DAY ONLY':''}</small></button><button class="foldbtn" data-fold>FOLD ▴</button></div>`;
+  // 왼쪽 절반: 일정 (겹치면 칸을 나눔)
+  for(const L of layoutLanes(ev)){const[a,b]=evRange(L.e),top=Y(a)+2,hgt=Math.max(EVN-6,Y(b)-Y(a)-4);
+    h+=`<button class="ev" data-id="${esc(L.e.id)}" style="top:${top}px;height:${hgt}px;left:calc(${L.i/L.n*EVW}% - 2px);width:calc(${EVW/L.n}% - 2px)"><b>${L.e.star?'★ ':''}${esc(L.e.title)}</b><small>${esc(L.e.start)}${L.e.end?'–'+esc(L.e.end):''}</small></button>`}
+  // 오른쪽 절반: 시간 있는 할 일 (일정처럼 테두리 없이)
+  for(const[k,list]of Object.entries(tdBy))list.forEach((t,i)=>{const dn=isDone(t,cur);
+    h+=`<div class="tline ${dn?'done':''}" style="top:${tops[k]+3+i*TDR}px;left:${EVW+2}%" data-id="${esc(t.id)}"><button class="chk ${dn?'on':''}" data-chk="${esc(t.id)}" aria-label="Done">${dn?'✓':''}</button><span class="tt">${t.star?'★ ':''}${esc(t.title)}</span><small>${esc(t.time)}</small></div>`});
   if(cur===todayS()){const n=new Date(),m=n.getHours()*60+n.getMinutes();if(m>=vs&&m<=ve)h+=`<div class="now" style="top:${Y(m)}px"></div>`}
   h+=`</div></div>`;
-  h+=`<section class="dump"><h3>DUMP ${S.dumps.length}<small>생각나는 할 일을 일단 적어 두세요</small></h3>
-    <form class="dform" id="dform"><input class="in" id="dIn" placeholder="덤프에 적기" autocomplete="off"><button class="btn ghost" style="flex:0 0 76px">ADD</button></form>
-    ${S.dumps.map(x=>`<div class="ditem"><span>${esc(x.text)}</span><button class="mini" data-dump="event" data-did="${esc(x.id)}">EVENT</button><button class="mini" data-dump="todo" data-did="${esc(x.id)}">TO DO</button><button class="mini" data-dump="del" data-did="${esc(x.id)}" aria-label="Delete">✕</button></div>`).join('')}</section>
-    <div class="memo"><label for="wxIn">WEATHER <small>· 영수증에 들어갑니다</small></label>
-      <div class="dform"><textarea class="in user wxin" id="wxIn" rows="2" placeholder="${S.weather.lat==null?'SETTINGS에서 위치를 정하면 자동으로 채워집니다':'오후에 비 예보. 우산 챙기기.'}">${esc(S.wx[cur]||'')}</textarea><button class="btn ghost" id="wxBtn" style="flex:0 0 60px" aria-label="Reload weather">↻</button></div>
-      <p class="hint" id="wxSt"></p></div>
-    <div class="memo"><label for="memo">MEMO <small>· 영수증에 들어갑니다</small></label><textarea class="in" id="memo" placeholder="오늘의 한 줄">${esc(S.memos[cur]||'')}</textarea></div>`;
+  const mtxt=(S.memos[cur]||'').trim();
+  h+=`<section class="mfold ${S.memoOpen?'':'folded'}"><button class="lhead" data-memofold aria-expanded="${!!S.memoOpen}"><span>MEMO <em>${mtxt?esc(mtxt.split('\n')[0].slice(0,24))+(mtxt.length>24?'…':''):'EMPTY'}</em></span><i>${S.memoOpen?'▴':'▾'}</i></button>
+    <div class="lbody"><textarea class="in user" id="memo" placeholder="비워 두면 영수증에 '${esc(S.out.msg.n||'')}'가 찍힙니다">${esc(S.memos[cur]||'')}</textarea></div></section>`;
   $('main').innerHTML=h;
   // 처음 보는 날은 기상 시각 또는 첫 일정 근처로 스크롤
   if(scrolledFor!==cur){scrolledFor=cur;const first=[...ev.map(e=>mins(e.start)),...timed.map(tOf)].filter(x=>x!=null);
@@ -158,7 +193,7 @@ function rDay(){
   $('tlbox').addEventListener('scroll',e=>{lastScroll=e.target.scrollTop},{passive:true});
   if(!S.wx[cur])fetchWx(cur,false);
 }
-let lastScroll=null,tlMap={vs:0,ve:1440,FB:0};
+let lastScroll=null,tlMap={vs:0,ve:1440,FB:0,tops:[0]};
 function layoutLanes(ev){
   const out=[];let cluster=[],end=-1;
   const flush=()=>{const lanes=[];for(const e of cluster){const[a,b]=evRange(e);let i=lanes.findIndex(x=>x<=a);if(i<0){i=lanes.length;lanes.push(b)}else lanes[i]=b;e._l=i}
@@ -239,7 +274,11 @@ async function fetchWx(date,force){
 
 /* ---------- 메인 클릭 ---------- */
 $('main').addEventListener('click',e=>{
+  if(e.target.closest('[data-memofold]')){S.memoOpen=!S.memoOpen;save();render();if(S.memoOpen)setTimeout(()=>$('memo')&&$('memo').focus(),0);return}
+  if(e.target.closest('[data-tdfold]')){S.todoFold=!S.todoFold;save();render();return}
+  if(e.target.closest('[data-sleepedit]')){openSleep();return}
   if(e.target.closest('[data-fold]')){S.sleep.fold=!S.sleep.fold;save();scrolledFor=null;lastScroll=null;render();return}
+  if(e.target.closest('.slp')){S.sleep.fold=true;save();scrolledFor=null;lastScroll=null;render();return}
   const c=e.target.closest('[data-chk]');
   if(c){const it=S.items.find(i=>i.id===c.dataset.chk),d=c.dataset.d||cur;if(!it)return;it.done=it.done||{};if(it.done[d])delete it.done[d];else it.done[d]=true;save();render();return}
   if(e.target.closest('#wxBtn')){fetchWx(cur,true);return}
@@ -254,8 +293,9 @@ $('main').addEventListener('click',e=>{
   if(it){const x=S.items.find(i=>i.id===it.dataset.id);if(x)openEdit(x);return}
   // 타임라인 빈 곳을 누르면 그 시각으로 추가
   const tl=e.target.closest('#tl');
-  if(tl&&!e.target.closest('.slp')){const y=e.clientY-tl.getBoundingClientRect().top-tlMap.FB,m=Math.min(1410,Math.max(0,tlMap.vs+Math.floor(y/HH*2)*30));
-    openEdit(null,{type:'event',start:`${pad(m/60|0)}:${pad(m%60)}`,end:`${pad(Math.min(23,(m+60)/60|0))}:${pad(m%60)}`})}
+  if(tl&&!e.target.closest('.slp')){const y=e.clientY-tl.getBoundingClientRect().top,T=tlMap.tops;let k=0;while(k<T.length-2&&y>=T[k+1])k++;const m=Math.min(1410,Math.max(0,tlMap.vs+k*30));
+    const right=(e.clientX-tl.getBoundingClientRect().left)/tl.clientWidth>.5;
+    openEdit(null,right?{type:'todo',start:`${pad(m/60|0)}:${pad(m%60)}`}:{type:'event',start:`${pad(m/60|0)}:${pad(m%60)}`,end:`${pad(Math.min(23,(m+60)/60|0))}:${pad(m%60)}`})}
 });
 $('main').addEventListener('submit',e=>{if(e.target.id!=='dform')return;e.preventDefault();const v=$('dIn').value.trim();if(!v)return;S.dumps.push({id:uid(),text:v});save();render();setTimeout(()=>$('dIn')&&$('dIn').focus(),0)});
 $('main').addEventListener('input',e=>{
@@ -294,6 +334,7 @@ function openEdit(it,pre){
   // 반복 항목은 반복 시작일을, 아니면 그 항목의 날짜를 보여줌
   $('edDate').value=it?it.date:(pre&&pre.date)||cur;
   $('edS').value=it?(it.type==='event'?it.start:it.time)||'':(pre&&pre.start)||'';
+  if(pre&&pre.start&&pre.type==='todo')draft.timed=true;
   $('edE').value=it?(it.end||''):(pre&&pre.end)||'';
   $('edStar').setAttribute('aria-pressed',draft.star);
   $('edDel').hidden=!it;$('edDelAsk').hidden=true;
@@ -325,6 +366,16 @@ $('edDel').onclick=()=>{if(!editing)return;
 $('edDelOne').onclick=()=>{editing.skip=editing.skip||{};editing.skip[cur]=true;save();$('dlgEdit').close();render();toast('DELETED THIS DAY')};
 $('edDelAll').onclick=()=>{S.items=S.items.filter(i=>i!==editing);save();$('dlgEdit').close();render();toast('DELETED ALL DAYS')};
 $('btnAdd').onclick=()=>openEdit(null,{date:cur});
+
+
+/* ---------- 그날 수면 시간 ---------- */
+function openSleep(){const o=sleepOf(cur),D=pd(cur);$('slDay').textContent=`${pad(D.getMonth()+1)}.${pad(D.getDate())} ${WDE[D.getDay()]}`;
+  $('slBed').value=o.bed;$('slWake').value=o.wake;$('slReset').hidden=!(S.sleepDay&&S.sleepDay[cur]);
+  $('slDef').textContent=`DEFAULT ${S.sleep.bed}–${S.sleep.wake}`;$('dlgSleep').showModal()}
+$('slSave').onclick=()=>{const v={bed:$('slBed').value,wake:$('slWake').value};if(!v.bed||!v.wake){toast('Set both times');return}
+  S.sleepDay=S.sleepDay||{};if(v.bed===S.sleep.bed&&v.wake===S.sleep.wake)delete S.sleepDay[cur];else S.sleepDay[cur]=v;
+  save();$('dlgSleep').close();render();toast('SLEEP SAVED')};
+$('slReset').onclick=()=>{if(S.sleepDay)delete S.sleepDay[cur];save();$('dlgSleep').close();render();toast('BACK TO DEFAULT')};
 
 /* ---------- 영수증 시트 ---------- */
 let rcKind='day',lastBlob=null;
@@ -359,7 +410,7 @@ $('rcPrint').onclick=()=>{const[w,h]=sizeMM();
 /* ---------- 관리 시트 ---------- */
 function openSet(){setSeg($('stWx'),S.weather.on?1:0);$('stLoc').textContent=S.weather.lat==null?'NOT SET':(S.weather.name||`${S.weather.lat.toFixed(2)}, ${S.weather.lon.toFixed(2)}`);$('stCityRes').innerHTML='';
   setSeg($('stSleep'),S.sleep.show?1:0);$('stBed').value=S.sleep.bed;$('stWake').value=S.sleep.wake;
-  $('stMsgD').value=S.out.msg.d;$('stMsgW').value=S.out.msg.w;$('stMsgM').value=S.out.msg.m;$('stMsg').textContent='';$('stImpAsk').hidden=true;$('dlgSet').showModal()}
+  $('stMsgD').value=S.out.msg.d;$('stMsgN').value=S.out.msg.n||'';$('stMsgW').value=S.out.msg.w;$('stMsgM').value=S.out.msg.m;$('stMsg').textContent='';$('stImpAsk').hidden=true;$('dlgSet').showModal()}
 $('btnSet').onclick=openSet;
 $('stWx').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.weather.on=b.dataset.v==='1';save();setSeg($('stWx'),b.dataset.v)};
 const setLoc=(lat,lon,name)=>{S.weather.lat=+(+lat).toFixed(4);S.weather.lon=+(+lon).toFixed(4);S.weather.name=name;save();
@@ -385,7 +436,7 @@ for(const[k,id]of[['d','stMsgD'],['w','stMsgW'],['m','stMsgM']]){
 $('stSleep').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.sleep.show=b.dataset.v==='1';save();setSeg($('stSleep'),b.dataset.v);render()};
 $('stBed').onchange=()=>{S.sleep.bed=$('stBed').value;save();render()};
 $('stWake').onchange=()=>{S.sleep.wake=$('stWake').value;save();render()};
-[['stMsgD','d'],['stMsgW','w'],['stMsgM','m']].forEach(([id,k])=>$(id).addEventListener('input',()=>{S.out.msg[k]=$(id).value;save()}));
+[['stMsgD','d'],['stMsgW','w'],['stMsgM','m'],['stMsgN','n']].forEach(([id,k])=>$(id).addEventListener('input',()=>{S.out.msg[k]=$(id).value;save()}));
 $('stExp').onclick=()=>{const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),a=document.createElement('a');
   a.href=URL.createObjectURL(b);a.download=`label-planner-${todayS()}.json`;document.body.appendChild(a);a.click();a.remove();
   $('stMsg').textContent=`내보냈습니다 · 일정·할 일 ${S.items.length}개 · 메모 ${Object.keys(S.memos).length}개`};
@@ -421,7 +472,7 @@ $('stDemo').onclick=()=>{
   save();render();$('stMsg').textContent='예시를 넣었습니다. 필요 없으면 하나씩 지우거나 모두 지우기를 누르십시오.'};
 
 /* ---------- 영수증용 API ---------- */
-const API={dayItems,isDone,dayStat,rangeStat,sleepSpan,sleepRanges,evRange,mins,pd,ds,addD,pad,WD,weekStart,monthFirst,monthDays,monthTop,tOf,
+const API={dayItems,isDone,dayStat,rangeStat,sleepSpan,sleepRanges,sleepOf,evRange,mins,pd,ds,addD,pad,WD,weekStart,monthFirst,monthDays,monthTop,tOf,
   get S(){return S},today:todayS};
 window.PlannerAPI=API;
 
