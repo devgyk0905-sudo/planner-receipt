@@ -2,7 +2,7 @@
    데이터는 localStorage 한 곳(KEY)에 저장. 영수증 그리기는 receipt.js */
 (()=>{
 'use strict';
-const VERSION='2026.12.02-3';
+const VERSION='2026.12.03-1';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
