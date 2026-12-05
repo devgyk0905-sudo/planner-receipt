@@ -2,7 +2,7 @@
    데이터는 localStorage 한 곳(KEY)에 저장. 영수증 그리기는 receipt.js */
 (()=>{
 'use strict';
-const VERSION='2026.12.03-1';
+const VERSION='2026.12.05-1';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -404,7 +404,7 @@ function paper(){const o=S.out;
   return{paperW:50,wmm:50,hmm:+o.size}}
 function openRcpt(){rcKind=S.view;syncRc();$('dlgRcpt').showModal();drawRc()}
 function syncRc(){const o=S.out,isR=o.type==='receipt',cur_=isR?o.rsize:o.size;
-  setSeg($('rcKind'),rcKind);setSeg($('rcType'),o.type);
+  setSeg($('rcKind'),rcKind);setSeg($('rcFmt'),o.fmt||'receipt');setSeg($('rcType'),o.type);
   $('rcSize').innerHTML=SIZES[o.type].map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('');setSeg($('rcSize'),cur_);
   $('rcCustom').hidden=cur_!=='c';
   $('rcW').value=isR?o.rcw:o.cw;$('rcH').value=isR?(o.rch||''):o.ch;$('rcH').placeholder=isR?'AUTO':'';
@@ -412,7 +412,7 @@ function syncRc(){const o=S.out,isR=o.type==='receipt',cur_=isR?o.rsize:o.size;
 let drawSeq=0;
 async function drawRc(){
   const my=++drawSeq,P=paper();
-  const r=await window.Receipt.render({kind:rcKind,date:cur,wmm:P.wmm,hmm:P.hmm,dpi:S.out.dpi||203,autoF:1.2,maxF:S.out.type==='receipt'?1.2:1.6,inc:{wx:true,memo:true,msg:true,bar:true},no:S.out.no+1,api:API});
+  const r=await window.Receipt.render({kind:rcKind,date:cur,wmm:P.wmm,hmm:P.hmm,dpi:S.out.dpi||203,fmt:S.out.fmt||'receipt',autoF:1,maxF:1,no:S.out.no+1,api:API});
   if(my!==drawSeq)return;
   lastHmm=r.hmm;
   $('rcImg').src=r.canvas.toDataURL('image/png');
@@ -420,13 +420,14 @@ async function drawRc(){
   const isR=S.out.type==='receipt',len=P.hmm||Math.ceil(r.hmm);
   $('rcLen').textContent=`PRINT 입력값 · 너비 ${P.wmm}mm · 높이 ${len}mm${P.hmm?'':' (AUTO)'}`;
   $('rcInfo').innerHTML=(isR?`${P.paperW}MM 용지 · 인쇄 폭 ${P.wmm}MM`:`LABEL ${P.wmm}×${P.hmm}MM`)
-    +` · ${r.canvas.width}×${r.canvas.height}PX · ${S.out.dpi||203}DPI`+(r.scale<(isR?1.2:0)-0.001?` · TEXT ${Math.round(r.scale/1.2*100)}%`:'')
+    +` · ${r.canvas.width}×${r.canvas.height}PX · ${S.out.dpi||203}DPI`+(r.scale<.999?` · TEXT ${Math.round(r.scale*100)}%`:'')
     +(r.overflow?' · <b style="color:#c62828">내용이 길어 아래가 잘립니다. 길이를 늘려 주십시오.</b>':'');
 }
 const fname=()=>{const P=paper();return`${S.out.type}-${rcKind}-${cur}-${P.paperW}x${P.hmm||Math.round(lastHmm||0)}.png`};
 const bump=()=>{S.out.no++;save()};
 $('btnRcpt').onclick=openRcpt;
 $('rcKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;rcKind=b.dataset.v;syncRc();drawRc()};
+$('rcFmt').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.out.fmt=b.dataset.v;save();syncRc();drawRc()};
 $('rcType').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.out.type=b.dataset.v;save();syncRc();drawRc()};
 $('rcSize').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(S.out.type==='receipt')S.out.rsize=b.dataset.v;else S.out.size=b.dataset.v;save();syncRc();drawRc()};
 ['rcW','rcH'].forEach(id=>$(id).addEventListener('input',()=>{const w=$('rcW').value,h=$('rcH').value;
@@ -459,13 +460,6 @@ $('stCityForm').onsubmit=async e=>{e.preventDefault();const q=$('stCity').value.
     $('stCityRes').innerHTML=L.length?L.map((x,i)=>`<button class="chipbtn" data-i="${i}">${esc(x.name)}${x.admin1?' · '+esc(x.admin1):''}${x.country_code&&x.country_code!=='KR'?' · '+esc(x.country_code):''}</button>`).join(''):'<p class="hint">결과가 없습니다. 시·구 이름으로 다시 검색해 주세요 (예: 마포구, Seoul).</p>';
     $('stCityRes').onclick=ev=>{const b=ev.target.closest('[data-i]');if(!b)return;const x=L[+b.dataset.i];setLoc(x.latitude,x.longitude,x.name)}}
   catch(_){$('stCityRes').innerHTML='<p class="hint">검색하지 못했습니다. 인터넷 연결을 확인해 주세요.</p>'}};
-const IDIOMS={d:[["THAT'S A WRAP",'오늘 촬영 끝 = 오늘 일정 마무리'],['CALL IT A DAY','오늘은 여기까지'],['ONE DAY AT A TIME','하루씩 차근차근']],
-  w:[['ANOTHER WEEK IN THE BOOKS','한 주가 기록으로 남았다 = 한 주 마무리'],['SLOW AND STEADY','천천히, 꾸준히'],['KEEP IT UP','이대로 계속']],
-  m:[['LITTLE BY LITTLE','조금씩 쌓인다'],['ANOTHER MONTH IN THE BOOKS','한 달 마무리'],['RAIN OR SHINE','비가 오나 해가 뜨나, 꾸준히']]};
-for(const[k,id]of[['d','stMsgD'],['w','stMsgW'],['m','stMsgM']]){
-  const box=document.createElement('div');box.className='idioms';
-  box.innerHTML=IDIOMS[k].map(([t,m])=>`<button data-t="${esc(t)}" title="${esc(m)}"><b>${esc(t)}</b><small>${esc(m)}</small></button>`).join('');
-  $(id).after(box);box.onclick=e=>{const b=e.target.closest('button');if(!b)return;$(id).value=b.dataset.t;S.out.msg[k]=b.dataset.t;save()}}
 
 $('stSleep').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.sleep.show=b.dataset.v==='1';save();setSeg($('stSleep'),b.dataset.v);render()};
 $('stBed').onchange=()=>{S.sleep.bed=$('stBed').value;save();render()};
@@ -506,7 +500,8 @@ $('stDemo').onclick=()=>{
   save();render();$('stMsg').textContent='예시를 넣었습니다. 필요 없으면 하나씩 지우거나 모두 지우기를 누르십시오.'};
 
 /* ---------- 영수증용 API ---------- */
-const API={dayItems,isDone,dayStat,rangeStat,sleepSpan,sleepRanges,sleepOf,evRange,mins,pd,ds,addD,pad,WD,weekStart,monthFirst,monthDays,monthTop,tOf,
+const dayOfYear=s=>{const X=pd(s);return Math.round((X-new Date(X.getFullYear(),0,1))/864e5)+1};
+const API={occurs,dayOfYear,dayItems,isDone,dayStat,rangeStat,sleepSpan,sleepRanges,sleepOf,evRange,mins,pd,ds,addD,pad,WD,weekStart,monthFirst,monthDays,monthTop,tOf,
   get S(){return S},today:todayS};
 window.PlannerAPI=API;
 
