@@ -117,6 +117,8 @@ function build(o){
     const{ev,td}=A.dayItems(d),st=A.dayStat(d),p=pct(st.dn,st.td),so=A.sleepOf(d),sl=sleepLen(d);
     const wx=(S.wx&&S.wx[d])||'',memo=(S.memos[d]||'').trim()||msg.n||'';
     const timed=ev.filter(e=>A.tOf(e)!=null);
+    const tm=t=>((t.memo||{})[d]||'').trim();
+    const TM=(t,ind='     ')=>{const m=tm(t);if(m)T(ind+m,13)};
     const tdLine=t=>(t.time?t.time+' ':'')+(t.star?'★ ':'')+t.title;
     if(fmt==='receipt'){
       T('PLANNER',30,{b:1,al:'center',lh:1.1});T('RECEIPT',30,{b:1,al:'center',lh:1.1});GAP(6);
@@ -125,7 +127,7 @@ function build(o){
       HR('dash');
       if(ev.length)ev.forEach(e=>ROW(`${evLine(e)} ${e.star?'★ ':''}${e.title}`,durTxt(e)));else T('NO EVENTS',13);
       HR('dash');LAB('TO DO');
-      if(td.length)td.forEach(t=>ROW('1 x '+tdLine(t),A.isDone(t,d)?'[x]':'[ ]'));else T('NOTHING TO DO',13);
+      if(td.length)td.forEach(t=>{ROW('1 x '+tdLine(t),A.isDone(t,d)?'[x]':'[ ]');TM(t,'    ')});else T('NOTHING TO DO',13);
       HR('dash');ROW('SUBTOTAL TO DO',String(st.td));ROW('DONE',String(st.dn));
       HR();ROW('TOTAL',p+'%',19,{b:1});GAP(6);
       if(sl!=null){ROW('PAID WITH','SLEEP');ROW('AMOUNT',hm(sl))}
@@ -142,7 +144,7 @@ function build(o){
       HR();LAB('ITINERARY');
       if(ev.length)ev.forEach(e=>ROW(`${evLine(e)} ${e.star?'★ ':''}${e.title}`,e.end?'-'+e.end:''));else T('NO EVENTS',13);
       HR('dash');LAB('CHECK-IN');
-      if(td.length)td.forEach(t=>T(`${A.isDone(t,d)?'[x]':'[ ]'} ${tdLine(t)}`));else T('NOTHING TO DO',13);
+      if(td.length)td.forEach(t=>{T(`${A.isDone(t,d)?'[x]':'[ ]'} ${tdLine(t)}`);TM(t,'    ')});else T('NOTHING TO DO',13);
       if(memo){HR('dash');T('NOTE: '+memo,13)}
       TEAR();ROW(`${yy}.${pad(D.getMonth()+1)}.${pad(D.getDate())} ${WDE[D.getDay()]}`,`DONE ${st.dn}/${st.td}`,12,{b:1});
       BAR(d.replace(/-/g,''));
@@ -152,7 +154,7 @@ function build(o){
       HR('solid');ROW('Serving size','1 DAY',16,{b:1});if(sl!=null)T(`Sleep ${so.bed}-${so.wake} (${hmLow(sl)})`,13);
       HR('thick');LAB('AMOUNT PER DAY');ROW('Done',p+'%',24,{b:1});HR('mid');ROW('','% Done',12);
       ROW(`Events ${ev.length}`,'',16,{b:1});ev.forEach(e=>ROW(`   ${evLine(e)} ${e.star?'★ ':''}${e.title}`));
-      HR('thin');ROW(`To do ${st.td}`,p+'%',16,{b:1});td.forEach(t=>ROW('   '+tdLine(t),A.isDone(t,d)?'✓':'-'));
+      HR('thin');ROW(`To do ${st.td}`,p+'%',16,{b:1});td.forEach(t=>{ROW('   '+tdLine(t),A.isDone(t,d)?'✓':'-');TM(t,'      ')});
       HR('thick');if(wx)T('Weather: '+wx,12);if(memo)T('Note: '+memo,12);
       HR('thin');T("* Percent of today's to-dos completed. Results may vary by sleep.",12);BOX1();
     }

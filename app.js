@@ -2,7 +2,7 @@
    데이터는 localStorage 한 곳(KEY)에 저장. 영수증 그리기는 receipt.js */
 (()=>{
 'use strict';
-const VERSION='2026.12.05-1';
+const VERSION='2026.12.08-1';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -190,7 +190,7 @@ function rDay(){
     h+=`<button class="ev" data-id="${esc(L.e.id)}" style="top:${top}px;height:${hgt}px;left:calc(${L.i/L.n*EVW}% - 2px);width:calc(${EVW/L.n}% - 2px)"><b${bh?` style="height:${bh}px;flex:none"`:''}>${L.e.star?'★ ':''}${esc(L.e.title)}</b><small>${esc(L.e.start)}${L.e.end?'–'+esc(L.e.end):''}</small></button>`}
   // 오른쪽 절반: 시간 있는 할 일 (일정처럼 테두리 없이)
   for(const[k,list]of Object.entries(tdBy))list.forEach((t,i)=>{const dn=isDone(t,cur);
-    h+=`<div class="tline ${dn?'done':''}" style="top:${tops[k]+3+i*TDR}px;left:${EVW+2}%" data-id="${esc(t.id)}"><button class="chk ${dn?'on':''}" data-chk="${esc(t.id)}" aria-label="Done">${dn?'✓':''}</button><span class="tt">${t.star?'★ ':''}${esc(t.title)}</span><small>${esc(t.time)}</small></div>`});
+    h+=`<div class="tline ${dn?'done':''}" style="top:${tops[k]+3+i*TDR}px;left:${EVW+2}%" data-id="${esc(t.id)}"><button class="chk ${dn?'on':''}" data-chk="${esc(t.id)}" aria-label="Done">${dn?'✓':''}</button><span class="tt">${t.star?'★ ':''}${esc(t.title)}${(t.memo||{})[cur]?`<em class="tlm" title="${esc(t.memo[cur])}">✎</em>`:''}</span><small>${esc(t.time)}</small></div>`});
   if(cur===todayS()){const n=new Date(),m=n.getHours()*60+n.getMinutes();if(m>=vs&&m<=ve)h+=`<div class="now" style="top:${Y(m)}px"></div>`}
   h+=`</div></div>`;
   const mtxt=(S.memos[cur]||'').trim();
@@ -212,7 +212,14 @@ function layoutLanes(ev){
     for(const e of cluster)out.push({e,i:e._l,n:lanes.length});cluster=[]};
   for(const e of ev){const[a,b]=evRange(e);if(a>=end&&cluster.length)flush();cluster.push(e);end=Math.max(end,b)}
   if(cluster.length)flush();return out}
-const trow=t=>{const dn=isDone(t,cur);return`<div class="trow ${dn?'done':''}" data-id="${esc(t.id)}"><button class="chk ${dn?'on':''}" data-chk="${esc(t.id)}" aria-label="Done">${dn?'✓':''}</button><span class="tt">${t.star?'★ ':''}${esc(t.title)}</span>${t.time?`<span class="tm">${esc(t.time)}</span>`:''}</div>`};
+const trow=t=>{const dn=isDone(t,cur),m=(t.memo||{})[cur]||'';return`<div class="trow ${dn?'done':''}" data-id="${esc(t.id)}"><button class="chk ${dn?'on':''}" data-chk="${esc(t.id)}" aria-label="Done">${dn?'✓':''}</button><span class="tt"><span class="tx">${t.star?'★ ':''}${esc(t.title)}</span>${m?`<span class="tmemo" data-tmemo="${esc(t.id)}">${esc(m)}</span>`:''}</span>${t.time?`<span class="tm">${esc(t.time)}</span>`:''}<button class="tmbtn" data-tmemo="${esc(t.id)}" aria-label="Memo">✎</button></div>`};
+// 할 일 메모 (그날만): 줄 안에서 바로 입력
+function editTMemo(row,id){const it=S.items.find(i=>i.id===id);if(!it)return;const tt=row.querySelector('.tt');if(tt.querySelector('.tmin'))return;
+  const old=tt.querySelector('.tmemo');if(old)old.remove();
+  const inp=document.createElement('input');inp.className='tmin';inp.maxLength=60;inp.placeholder='MEMO';inp.value=(it.memo||{})[cur]||'';tt.appendChild(inp);inp.focus();
+  let done=false;const fin=()=>{if(done)return;done=true;const v=inp.value.trim();it.memo=it.memo||{};if(v)it.memo[cur]=v;else delete it.memo[cur];save();render()};
+  inp.addEventListener('blur',fin);inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();inp.blur()}});
+  inp.addEventListener('click',e=>e.stopPropagation())}
 
 /* 주간 */
 function rWeek(){
@@ -291,6 +298,8 @@ $('main').addEventListener('click',e=>{
   if(e.target.closest('[data-sleepedit]')){openSleep();return}
   if(e.target.closest('[data-fold]')){S.sleep.fold=!S.sleep.fold;save();scrolledFor=null;lastScroll=null;render();return}
   if(e.target.closest('.slp')){S.sleep.fold=true;save();scrolledFor=null;lastScroll=null;render();return}
+  const tmq=e.target.closest('[data-tmemo]');if(tmq){editTMemo(tmq.closest('.trow'),tmq.dataset.tmemo);return}
+  if(e.target.closest('.tmin'))return;
   const c=e.target.closest('[data-chk]');
   if(c){const it=S.items.find(i=>i.id===c.dataset.chk),d=c.dataset.d||cur;if(!it)return;it.done=it.done||{};if(it.done[d])delete it.done[d];else it.done[d]=true;save();render();return}
   if(e.target.closest('#wxBtn')){fetchWx(cur,true);return}
@@ -328,7 +337,7 @@ $('btnToday').onclick=()=>{cur=todayS();scrolledFor=null;render()};
 /* ---------- 추가 / 수정 시트 ---------- */
 let editing=null,draft=null;
 $('edDays').innerHTML=[0,1,2,3,4,5,6].map(i=>`<button data-d="${i}" aria-pressed="false" aria-label="${WDE[i]}">${WD1[i]}</button>`).join('');
-const edKindUI=()=>{const ev=draft.type==='event';setSeg($('edKind'),draft.type);
+const edKindUI=()=>{const ev=draft.type==='event';setSeg($('edKind'),draft.type);$('edMemoWrap').hidden=ev;
   $('edTimed').checked=draft.timed;
   $('edTimedTxt').textContent=ev?'SET TIME (START – END)':'SET TIME';
   $('edWhen').hidden=!draft.timed;$('edWhen').classList.toggle('todo',!ev);
@@ -348,6 +357,7 @@ function openEdit(it,pre){
   $('edS').value=it?(it.type==='event'?it.start:it.time)||'':(pre&&pre.start)||'';
   if(pre&&pre.start&&pre.type==='todo')draft.timed=true;
   $('edE').value=it?(it.end||''):(pre&&pre.end)||'';
+  $('edMemo').value=it?((it.memo||{})[cur]||''):'';{const X=pd(cur);$('edMemoDay').textContent=`${pad(X.getMonth()+1)}.${pad(X.getDate())} ONLY`}
   $('edStar').setAttribute('aria-pressed',draft.star);
   $('edDel').hidden=!it;$('edDelAsk').hidden=true;
   edKindUI();edDaysUI();$('dlgEdit').showModal();
@@ -366,7 +376,9 @@ $('edSave').onclick=()=>{
   // 반복 시작일이 선택한 요일이 아니어도 그 날부터 해당 요일에 나타남
   const o={type:draft.type,title,star:draft.star,date,days:[...draft.days].sort(),
     start:ev?st:'',end:ev?en:'',time:ev?'':st};
+  const mv=draft.type==='todo'?$('edMemo').value.trim():'';
   if(editing)Object.assign(editing,o);else S.items.push({id:uid(),done:{},skip:{},...o});
+  {const t=editing||S.items.at(-1);if(t.type==='todo'){t.memo=t.memo||{};if(mv)t.memo[cur]=mv;else delete t.memo[cur]}}
   if(draft.fromDump)S.dumps=S.dumps.filter(z=>z.id!==draft.fromDump);
   save();$('dlgEdit').close();
   if(!editing&&date!==cur&&S.view!=='week'&&S.view!=='month'){cur=date}
